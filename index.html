@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#fdf1f6">
-<title>살롱 스포츠 · 비밀 창문 닦기</title>
+<title>살롱 스포츠</title>
 <style>
   :root { --ink:#3b2c66; --soft:#6b5b95; --bg:#fdf1f6; --pick:#ff5d93; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -46,7 +46,7 @@
 </div>
 <div id="intro"><div class="card">
   <div id="faces"><img src="avatar_art/star_head.png" alt="" style="animation-delay:.05s"><img src="avatar_art/leaf_head.png" alt="" style="animation-delay:.1s"><img src="avatar_art/mochi_head.png" alt="" style="animation-delay:.15s"><img src="avatar_art/chick_head.png" alt="" style="animation-delay:.2s"><img src="avatar_art/tiger_head.png" alt="" style="animation-delay:.25s"><img src="avatar_art/snow_head.png" alt="" style="animation-delay:.3s"></div>
-  <h1>비밀 창문 닦기</h1>
+  <h1>살롱 스포츠</h1>
   <p>몸으로 하는 거실 게임입니다. 영상은 폰 안에서만 처리되고 저장·전송되지 않습니다.</p>
   <ol>
     <li>폰을 <b>가로로</b> TV 아래에 세우고 Smart View로 TV에 연결합니다.</li>
@@ -140,7 +140,7 @@ let W = 1, H = 1, view = { ox:0, oy:0, dw:1, dh:1 };
 const newPlayer = i => ({ i, raw:null, pt:{}, seenAt:-9, hold:{}, avatar:i ? 3 : 0, level:null, picked:false,
   spinAt:-9, arm:0, torso:0, baseX:0, baseY:0, upper:false, calib:0, stepAt:0, score:0, wiped:0, high:0, hands:[], full:0 });
 let players = [newPlayer(0), newPlayer(1)];
-const G = { step:"count", at:0, n:2, count:0, countSince:0, round:1, left:ROUND_SEC, lv:1, team:0, cleared:0, patches:[], fx:[], spawn:[0,0], paused:false, stuck:0, best:0, last:[null,null] };
+const G = { step:"count", at:0, n:2, count:0, countSince:0, round:1, left:ROUND_SEC, lv:1, team:0, cleared:0, patches:[], fx:[], spawn:[0,0], paused:false, stuck:0, game:"window", mg:null, best:0, last:[null,null] };
 const active = () => players.slice(0, G.n);
 const now = () => performance.now() / 1000;
 function go(step) { G.step = step; G.at = now(); players.forEach(p => { p.hold = {}; p.stepAt = G.at; }); }
@@ -303,7 +303,7 @@ function pick(p, cards, onPick) {
 function stepCount(t) {
   const n = G.count, steady = n > 0 && t - G.countSince > 1.5;
   box(W*.2, H*.05, W*.6, H*.36, false, "#fff");           // 글씨가 아바타 얼굴에 묻히지 않게
-  text("비밀 창문 닦기", W/2, H*.13, H*.09, HI);
+  text("살롱 스포츠", W/2, H*.13, H*.09, HI);
   if (!steady) { text("뒤로 물러나 서 주세요", W/2, H*.27, H*.055); return; }
   text(n === 1 ? "1명이 보여요. 혼자 할까요?" : "2명이 보여요. 같이 할까요?", W/2, H*.27, H*.06);
   text("두 팔로 머리 위에 동그라미 ⭕", W/2, H*.36, H*.042, SOFT);
@@ -374,17 +374,41 @@ function stepChoose(kind) {
     if (!done) pick(p, cards, i => { if (kind === "avatar") { p.avatar = i; p.picked = true; p.spinAt = now(); } else p.level = i; p.stepAt = now(); });
   }
   const all = active().every(p => kind === "avatar" ? p.picked : p.level !== null);
-  if (all && now() - Math.max(...active().map(p => p.stepAt)) > 1) kind === "avatar" ? go("level") : startGame();
+  if (all && now() - Math.max(...active().map(p => p.stepAt)) > 1) kind === "avatar" ? go("level") : go("game");
+}
+const GAMES = [
+  { id:"window", icon:"🧽", name:"비밀 창문 닦기", sub:"함께 · 김 닦기", how:"손으로 김을 닦아 주세요!", done:"창문이 반짝반짝!" },
+  { id:"mugung", icon:"🌺", name:"무궁화 꽃", sub:"대결 · 얼음 놀이", how:"뒤돌면 크게 움직이고, 돌아보면 멈춰요!", done:"무궁화 꽃이 활짝!" },
+];
+const game = () => GAMES.find(x => x.id === G.game);
+function stepGame() {
+  text("무슨 놀이를 할까요?", W/2, H*.12, H*.065, HI);
+  for (const p of active()) {
+    const half = G.n === 1 ? W*.6 : W*.46, gap = H*.02, cw = (half - gap)/2, x0 = laneX(p) - half/2;
+    const cards = GAMES.map((_, i) => ({ x:x0 + i*(cw+gap), y:H*.3, w:cw, h:H*.36 }));
+    cards.forEach((r, i) => {
+      box(r.x, r.y, r.w, r.h, false, PC[p.i]);
+      const fs = Math.min(H*.038, r.w*.12);
+      text(GAMES[i].icon, r.x + r.w/2, r.y + r.h*.33, Math.min(H*.11, r.w*.4));
+      text(GAMES[i].name, r.x + r.w/2, r.y + r.h*.68, fs);
+      text(GAMES[i].sub, r.x + r.w/2, r.y + r.h*.84, fs*.75, SOFT);
+    });
+    text(who(p), laneX(p), H*.9, H*.045, PC[p.i]);
+    let chosen = null;
+    pick(p, cards, i => { chosen = GAMES[i].id; });
+    if (chosen) { G.game = chosen; return startGame(); }   // 먼저 고른 사람 뜻대로
+  }
 }
 
 /* ---------- 창문 닦기 ---------- */
 function startGame() {
   Object.assign(G, { round:1, lv:1, team:0, cleared:0, patches:[], fx:[], paused:false, stuck:0 });
   players.forEach(p => Object.assign(p, { score:0, wiped:0, high:0 }));
-  G.best = Number(localStorage.getItem("salon.window.best." + G.n) || 0);
+  G.best = Number(localStorage.getItem(`salon.${G.game}.best.${G.n}`) || 0);
+  players.forEach(p => Object.assign(p, { froze:0, filled:0, streak:0, gauge:0 }));
   startRound();
 }
-function startRound() { G.left = ROUND_SEC; G.patches = []; G.spawn = [0,0]; go("ready"); }
+function startRound() { G.left = ROUND_SEC; G.patches = []; G.spawn = [0,0]; G.mg = null; go("ready"); }
 const rand = (a,b) => a + Math.random()*(b-a);
 function spawn(p) {
   const L = LEVELS[p.level], r = p.arm*L.size;
@@ -399,16 +423,24 @@ function spawn(p) {
   const blobs = Array.from({ length:5 }, () => ({ dx:rand(-.4,.4)*r, dy:rand(-.4,.4)*r, r:rand(.6,.85)*r }));
   G.patches.push({ x, y, r, hp:1, owner:p.i, blobs, born:now(), by:[0,0], touched:0, high:y < p.baseY - p.arm*.6 });
 }
-function playFrame(t, dt) {
+/* 일시정지: X자 2초, 또는 모두 5초 이상 안 보임. 멈춰 있으면 true */
+function pausedFrame(t, useX) {
   const here = active().filter(present);
-  // 일시정지: X자 2초, 또는 모두 5초 이상 안 보임
-  for (const p of here) { const b = body(p); if (b && held(p, "x", isX(b), 2)) G.paused = true; }
+  if (useX) for (const p of here) { const b = body(p); if (b && held(p, "x", isX(b), 2)) G.paused = true; }
   if (active().every(p => t - p.seenAt > 5)) G.paused = true;
-  if (G.paused) {
-    text("잠깐 멈춤", W/2, H*.3, H*.11, HI); text("두 팔로 머리 위 동그라미를 만들면 다시 시작해요", W/2, H*.43, H*.045);
-    for (const p of here) { const b = body(p); if (b && held(p, "o", isO(b), 1)) { G.paused = false; p.hold = {}; } }
-    return;
-  }
+  if (!G.paused) return false;
+  text("잠깐 멈춤", W/2, H*.3, H*.11, HI); text("두 팔로 머리 위 동그라미를 만들면 다시 시작해요", W/2, H*.43, H*.045);
+  for (const p of here) { const b = body(p); if (b && held(p, "o", isO(b), 1)) { G.paused = false; p.hold = {}; } }
+  return true;
+}
+function endRound() {
+  if (G.round < ROUNDS) return go("rest");
+  G.team = players[0].score + (G.n > 1 ? players[1].score : 0);
+  G.newBest = G.team > G.best; if (G.newBest) localStorage.setItem(`salon.${G.game}.best.${G.n}`, G.team);
+  go("result");
+}
+function playFrame(t, dt) {
+  if (pausedFrame(t, true)) return;
   G.left -= dt;
   for (const p of active()) {
     if (!present(p)) { p.hands = []; text("잠깐 쉬는 중", laneX(p), H*.2, H*.045, PC[p.i]); continue; }
@@ -439,15 +471,94 @@ function playFrame(t, dt) {
     if (G.cleared % (G.n*5) === 0) { G.lv++; G.fx.push({ x:W/2, y:H*.3, r:H*.1, t, label:`Lv ${G.lv}`, color:HI }); }
     return false;
   });
-  if (G.left <= 0) {
-    if (G.round < ROUNDS) go("rest");
-    else {
-      G.team = players[0].score + (G.n > 1 ? players[1].score : 0);
-      const isBest = G.team > G.best; if (isBest) localStorage.setItem("salon.window.best." + G.n, G.team); G.newBest = isBest;
-      go("result");
+  if (G.left <= 0) endRound();
+}
+
+/* ---------- 무궁화 꽃이 피었습니다 ----------
+   go: 술래가 뒤돌아 있음(크게 움직이면 게이지) → turn: 돌아보는 중(예고) → look: 멈춰 있기
+   TV 지연을 감안해 돌아본 뒤 1초는 봐준다 */
+const CHANT = "무궁화 꽃이 피었습니다";
+const NEED = [5, 8, 11], STILLNESS = [.38, .28, .2], LOOK = [1.6, 2, 2.4], GRACE = 1;
+const MOVE_PTS = [15,16,25,26,27,28,0], FREEZE_PTS = [0,11,12,15,16,25,26,27,28];
+const tagger = () => AVATARS[[4,5,2,1,0,3].find(i => !active().some(p => p.avatar === i))];
+function newPhase(name) {
+  const m = G.mg;
+  m.phase = name; m.t = 0;
+  if (name === "go") m.dur = Math.max(2.2, rand(3.6, 5) - (G.lv-1)*.3);
+  if (name === "turn") m.dur = Math.max(.5, .95 - (G.lv-1)*.07);
+  if (name === "look") { m.dur = GRACE + Math.max(...active().map(p => LOOK[p.level])); m.res = [null, null]; }
+  players.forEach(p => { p.ref = null; p.over = 0; p.dev = 0; p.prev = null; });
+}
+function note(p, label, color) { const b = body(p); if (b) G.fx.push({ x:b.neck.x, y:Math.max(H*.4, b.neck.y - b.torso*.9), r:b.torso*.5, t:now(), label, color }); }
+const snap = (b, ids) => Object.fromEntries(ids.filter(i => b.P[i]?.ok).map(i => [i, { x:b.P[i].x, y:b.P[i].y }]));
+function freezeResult(p, ok) {
+  const m = G.mg;
+  if (m.res[p.i]) return;
+  m.res[p.i] = ok ? "ok" : "move";
+  if (!ok) { p.streak = Math.max(0, p.streak - 1); G.stuck++; if (G.stuck >= 3*G.n) { G.lv = Math.max(1, G.lv-1); G.stuck = 0; } return note(p, "움직였다!", HI); }
+  const bonus = p.dev < STILLNESS[p.level]*.45 ? 50 : 20;
+  p.score += 100 + bonus; p.froze++; p.streak++; G.stuck = 0; G.cleared++;
+  note(p, `얼음 성공 +${100 + bonus}`, PC[p.i]);
+  if (p.streak % 5 === 0) { p.score += 100; p.spinAt = now(); note(p, "5번 연속 +100", HI); }
+  if (G.cleared % (G.n*3) === 0) { G.lv++; G.fx.push({ x:W/2, y:H*.34, r:H*.1, t:now(), label:`Lv ${G.lv}`, color:HI }); }
+}
+function mugungFrame(t, dt) {
+  if (!G.mg) { G.mg = {}; G.cleared = 0; newPhase("go"); }
+  if (pausedFrame(t, false)) { players.forEach(p => { p.prev = null; p.ref = null; }); return; }
+  const m = G.mg; m.t += dt; G.left -= dt;
+  for (const p of active()) {
+    if (!present(p)) { p.prev = null; p.ref = null; text("잠깐 쉬는 중", laneX(p), H*.3, H*.045, PC[p.i]); continue; }
+    const b = body(p); if (!b) continue;
+    if (m.phase === "go") {
+      const cur = snap(b, MOVE_PTS);
+      if (p.prev) {
+        let d = 0;
+        for (const i in cur) if (p.prev[i]) { const v = dist(cur[i], p.prev[i])/b.torso; if (v > .01) d += v; }   // 작은 떨림은 무시
+        p.gauge += Math.min(d, 8*dt) / NEED[p.level];
+        if (p.gauge >= 1) { p.gauge -= 1; p.score += 100; p.filled++; p.spinAt = t; note(p, "힘 모으기 +100", PC[p.i]); }
+      }
+      p.prev = cur;
+    }
+    if (m.phase === "look" && m.t >= GRACE && !m.res[p.i]) {
+      if (!p.ref) p.ref = snap(b, FREEZE_PTS);
+      else {
+        let worst = 0;
+        for (const i in p.ref) if (b.P[i]?.ok) worst = Math.max(worst, dist(b.P[i], p.ref[i])/b.torso);
+        p.over = worst > STILLNESS[p.level] ? p.over + dt : 0;      // 0.25초 이상 벗어나야 움직인 것
+        if (p.over === 0) p.dev = Math.max(p.dev, worst);
+        if (p.over > .25) freezeResult(p, false);
+        else if (m.t >= GRACE + LOOK[p.level]) freezeResult(p, true);
+      }
     }
   }
+  if (m.t >= m.dur) {
+    if (m.phase === "look") { if (G.left <= 0) return endRound(); newPhase("go"); }
+    else newPhase(m.phase === "go" ? "turn" : "look");
+  }
+  // 구령·안내·게이지
+  box(W*.28, H*.15, W*.44, H*.11, m.phase === "look", HI);
+  if (m.phase === "look") text(m.t < GRACE ? "얼음!" : "가만히…", W/2, H*.2, H*.085, HI);
+  else text(CHANT.slice(0, m.phase === "go" ? Math.max(1, Math.ceil(CHANT.length * m.t/m.dur)) : CHANT.length), W/2, H*.2, H*.058);
+  for (const p of active()) {
+    const w = W*.2, h = H*.03, x = p.i ? W*.97 - w : W*.03, y = H*.13;
+    g.beginPath(); g.roundRect(x, y, w, h, h/2); g.fillStyle = "rgba(255,255,255,.9)"; g.fill();
+    g.beginPath(); g.roundRect(x, y, Math.max(h, w*p.gauge), h, h/2); g.fillStyle = PC[p.i]; g.fill();
+  }
 }
+function drawTagger(t) {
+  const m = G.mg, a = tagger(), x = G.n === 1 ? W*.84 : W*.5, floor = H*.86, sc = H*.4/220;
+  const J = { hip:{x:0,y:-60}, neck:{x:0,y:-112} };
+  for (const [k, d] of [["l",-1],["r",1]]) Object.assign(J, {
+    [k+"s"]:{x:d*24,y:-104}, [k+"e"]:{x:d*38,y:-76}, [k+"w"]:{x:d*36,y:-44},
+    [k+"h"]:{x:d*15,y:-60}, [k+"k"]:{x:d*16,y:-30}, [k+"a"]:{x:d*17,y:0} });
+  // face 1 = 앞모습, -1 = 뒷모습
+  let face = -1;
+  if (G.step === "play" && m) face = m.phase === "look" ? 1 : m.phase === "turn" ? -Math.cos(Math.PI*Math.min(1, m.t/m.dur)) : (m.t < .35 && m.res ? Math.cos(Math.PI*m.t/.35) : -1);
+  g.beginPath(); g.ellipse(x, floor, H*.16, H*.045, 0, 0, 7); g.fillStyle = face > .9 ? "#ffb3c9" : "#fff"; g.fill(); g.lineWidth = H*.008; g.strokeStyle = HI; g.stroke();
+  g.save(); g.translate(x, floor); g.scale(sc*Math.max(.06, Math.abs(face)), sc); drawAvatar(a, J, t, face < 0); g.restore();
+  text("술래", x, floor + H*.075, H*.038, HI);
+}
+
 function drawFog(t) {
   for (const q of G.patches) {
     const grow = Math.min(1, (t - q.born)/.5), a = (.3 + .65*Math.max(0, q.hp)) * grow;
@@ -477,8 +588,8 @@ function hud() {
 }
 function stepResult() {
   box(W*.14, H*.1, W*.72, H*.74, false, "#fff");
-  text("창문이 반짝반짝!", W/2, H*.2, H*.08, HI);
-  const titles = p => p.high >= Math.max(3, p.wiped*.35) ? "하늘까지 쭉쭉상" : p.wiped >= 30 ? "번개 손 닌자상" : "꼼꼼 닦기 닌자상";
+  text(game().done, W/2, H*.2, H*.08, HI);
+  const titles = p => G.game === "mugung" ? (p.froze >= Math.max(3, p.filled) ? "돌부처 닌자상" : p.filled > 0 ? "바람처럼 날쌘상" : "씩씩한 닌자상") : p.high >= Math.max(3, p.wiped*.35) ? "하늘까지 쭉쭉상" : p.wiped >= 30 ? "번개 손 닌자상" : "꼼꼼 닦기 닌자상";
   for (const p of active()) {
     const x = G.n === 1 ? W/2 : W*(p.i ? .66 : .34);
     text(`${who(p)} ${AVATARS[p.avatar].name}`, x, H*.34, H*.05, PC[p.i]);
@@ -487,8 +598,8 @@ function stepResult() {
   }
   text(G.n > 1 ? `우리 합계 ${G.team}점` : `내 최고 기록 ${Math.max(G.best, G.team)}점`, W/2, H*.66, H*.055);
   if (G.newBest) text("새 최고 기록!", W/2, H*.73, H*.045, HI);
-  text("한 판 더 하려면 머리 위 동그라미 ⭕", W/2, H*.91, H*.045, SOFT);
-  if (now() - G.at > 3) for (const p of active()) { const b = present(p) && body(p); if (b && held(p, "o", isO(b), 1)) return startGame(); }
+  text("한 판 더 ⭕ 머리 위 동그라미  ·  다른 놀이 ✖ 가슴 앞 X", W/2, H*.91, H*.042, SOFT);
+  if (now() - G.at > 3) for (const p of active()) { const b = present(p) && body(p); if (!b) continue; if (held(p, "o", isO(b), 1)) return startGame(); if (held(p, "x", isX(b), 1.2)) return go("game"); }
 }
 
 /* ---------- 반복 ---------- */
@@ -519,20 +630,22 @@ function loop(ms) {
     g.save(); g.globalAlpha = present(p) ? (G.step === "avatar" || G.step === "level" ? .55 : 1) : .35;
     const turn = (now() - p.spinAt)/SPIN, face = turn >= 0 && turn < 1 && !STILL ? Math.cos(turn*Math.PI*2) : 1;
     g.translate(a.ox, a.floor); g.scale(a.s*Math.max(.06, Math.abs(face)), a.s); drawAvatar(AVATARS[p.avatar], a.J, t, face < 0); g.restore();
-    if (G.step === "play") for (const h of handsOf(p, b)) if (h) { g.beginPath(); g.arc(h.x, h.y, p.arm*.1, 0, 7); g.fillStyle = "rgba(255,255,255,.25)"; g.fill(); g.lineWidth = H*.006; g.strokeStyle = PC[p.i]; g.stroke(); }
+    if (G.step === "play" && G.game === "window") for (const h of handsOf(p, b)) if (h) { g.beginPath(); g.arc(h.x, h.y, p.arm*.1, 0, 7); g.fillStyle = "rgba(255,255,255,.25)"; g.fill(); g.lineWidth = H*.006; g.strokeStyle = PC[p.i]; g.stroke(); }
   }
   const enter = STILL || G.step === "play" ? 1 : outQuint((now() - G.at)/.45);
   g.save(); g.globalAlpha = enter; g.translate(0, (1 - enter)*H*.035);
+  if (G.game === "mugung" && G.step === "play") drawTagger(t);
   if (G.step === "count") stepCount(now());
   else if (G.step === "calib") stepCalib(now());
   else if (G.step === "avatar" || G.step === "level") stepChoose(G.step);
+  else if (G.step === "game") stepGame();
   else if (G.step === "ready") {
     hud();
-    text("손으로 김을 닦아 주세요!", W/2, H*.3, H*.07, HI);
+    text(game().how, W/2, H*.3, H*.06, HI);
     text(String(Math.max(1, Math.ceil(3 - (now() - G.at)))), W/2, H*.48, H*.2*(.7 + .3*outBack(((now() - G.at)%1)/.35)), HI);
     if (now() - G.at >= 3) go("play");
   }
-  else if (G.step === "play") { playFrame(now(), dt); if (G.step === "play") { drawFx(now()); hud(); } }
+  else if (G.step === "play") { (G.game === "mugung" ? mugungFrame : playFrame)(now(), dt); if (G.step === "play") { drawFx(now()); hud(); } }
   else if (G.step === "rest") {
     text("숨 고르기", W/2, H*.3, H*.1, HI);
     text(`${Math.max(1, Math.ceil(REST_SEC - (now() - G.at)))}초 뒤 ${G.round+1}라운드`, W/2, H*.43, H*.055);
