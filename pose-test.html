@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0f14">
+<title>닌자 도장 · 인식 시험 (0단계)</title>
+<style>
+  :root { --p1:#4dd0e1; --p2:#ffb74d; --bg:#0b0f14; --ink:#eef3f7; --dim:#8b98a5; --line:rgba(255,255,255,.16); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif; }
+  #stage { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #cam { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+
+  #hud { position:fixed; top:0; left:0; right:0; padding:6px calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));
+    text-align:center; font-size:13px; line-height:1.45; pointer-events:none;
+    background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,0)); text-shadow:0 1px 2px #000; }
+  #hud b { font-size:17px; font-variant-numeric:tabular-nums; }
+  #hud .sub { color:#c5d0da; font-size:12px; }
+
+  #clock { position:fixed; top:22%; left:50%; transform:translateX(-50%); display:none; text-align:center; pointer-events:none; }
+  #clock .num { font:700 16vh/1 ui-monospace,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums;
+    background:#000; color:#fff; padding:.08em .25em; border-radius:.12em; border:3px solid #fff; }
+  #clock .tip { margin-top:8px; font-size:13px; background:rgba(0,0,0,.7); padding:4px 10px; border-radius:8px; display:inline-block; }
+
+  #gear { position:fixed; right:calc(10px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom));
+    width:46px; height:46px; border-radius:50%; border:1px solid var(--line); background:rgba(0,0,0,.65); color:#fff; font-size:20px; display:none; }
+  #panel { position:fixed; left:0; right:0; bottom:0; display:none; flex-wrap:wrap; gap:8px 14px; align-items:center;
+    padding:10px calc(64px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    background:rgba(0,0,0,.72); backdrop-filter:blur(6px); border-top:1px solid var(--line); font-size:13px; }
+  .grp { display:flex; align-items:center; gap:6px; }
+  .grp > span { color:var(--dim); }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  button { font:inherit; color:var(--ink); background:rgba(255,255,255,.06); border:0; padding:9px 12px; min-height:38px; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button.on { background:#e8f7fa; color:#06222a; font-weight:700; }
+  button.solo { border:1px solid var(--line); border-radius:10px; }
+  button.solo.on { background:#e8f7fa; color:#06222a; font-weight:700; }
+
+  #logbox { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(560px,94vw); max-height:92vh; overflow:auto;
+    display:none; background:#111922; border:1px solid var(--line); border-radius:16px; padding:16px; font-size:14px; line-height:1.55; }
+  #logbox h2 { margin:0 0 6px; font-size:17px; }
+  #logbox canvas { width:100%; height:120px; display:block; background:#0b0f14; border-radius:10px; margin:10px 0; }
+  #logbox .row { display:flex; gap:8px; margin-top:12px; }
+  #logbox .row button { flex:1; border-radius:10px; border:1px solid var(--line); }
+  #logbox .primary { background:#e8f7fa; color:#06222a; font-weight:700; }
+  #verdict { font-weight:700; }
+  #logbox small { color:var(--dim); }
+
+  #intro { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:18px; background:var(--bg); overflow:auto; }
+  #intro .card { width:min(560px,100%); }
+  #intro h1 { margin:0 0 4px; font-size:22px; }
+  #intro p { margin:0 0 12px; color:#c5d0da; font-size:14px; line-height:1.55; }
+  #intro ol { margin:0 0 16px; padding-left:20px; font-size:14px; line-height:1.7; }
+  #go { width:100%; padding:14px; font-size:17px; font-weight:700; border-radius:12px; background:#4dd0e1; color:#06222a; }
+  #go[disabled] { opacity:.6; }
+
+  #msg { position:fixed; left:50%; bottom:22%; transform:translateX(-50%); max-width:90vw; display:none;
+    background:rgba(0,0,0,.85); border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:14px; text-align:center; }
+  #msg.err { border-color:#ff8a80; color:#ffd7d3; bottom:auto; top:30%; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted></video>
+
+<div id="hud"></div>
+<div id="clock"><div class="num" id="clocknum">00.00</div><br><div class="tip">다른 기기로 폰 화면과 TV를 한 장에 찍어 두 숫자의 차이를 보세요 (차이 = 지연, 단위: 초)</div></div>
+
+<div id="panel">
+  <div class="grp"><span>인원</span><div class="seg" data-key="players"><button data-v="1">1인</button><button data-v="2">2인</button></div></div>
+  <div class="grp"><span>모델</span><div class="seg" data-key="model"><button data-v="lite">가벼움</button><button data-v="full">정밀</button></div></div>
+  <div class="grp"><span>인식 횟수</span><div class="seg" data-key="cap"><button data-v="0">최대</button><button data-v="20">20</button><button data-v="15">15</button></div></div>
+  <div class="grp"><span>화질</span><div class="seg" data-key="res"><button data-v="640">낮게</button><button data-v="1280">높게</button></div></div>
+  <div class="grp"><button class="solo" id="camBtn">카메라 바꾸기</button><button class="solo" id="wideBtn" style="display:none">가장 넓게</button></div>
+  <div class="grp"><button class="solo" id="clockBtn">지연 시계</button><button class="solo" id="logBtn">발열 기록</button></div>
+</div>
+<button id="gear" aria-label="설정 열기/닫기">⚙</button>
+
+<div id="logbox">
+  <h2>발열 기록 <small id="logtime"></small></h2>
+  <div id="verdict">측정 중…</div>
+  <div id="logsum"></div>
+  <canvas id="chart" width="1040" height="240"></canvas>
+  <small>선이 오른쪽으로 갈수록 내려가면 폰이 뜨거워져 속도를 낮추고 있다는 뜻입니다. Smart View를 켠 상태로 10분간 두세요. 설정을 바꾸면 기록이 새로 시작됩니다.</small>
+  <div class="row"><button id="copyBtn" class="primary">결과 복사</button><button id="closeLog">닫기</button></div>
+</div>
+
+<div id="intro"><div class="card">
+  <h1>닌자 도장 · 인식 시험</h1>
+  <p>게임을 만들기 전에, 이 폰과 거실에서 몸 인식이 잘 되는지 확인하는 페이지입니다. 영상은 폰 안에서만 처리되고 저장·전송되지 않습니다.</p>
+  <ol>
+    <li>폰을 <b>가로로</b> TV 아래에 세워 소파 쪽을 향하게 합니다.</li>
+    <li>Smart View로 TV에 연결합니다.</li>
+    <li>시작을 누르고 2.5~3m 뒤로 물러나 전신이 보이게 섭니다.</li>
+    <li>10분 뒤 <b>발열 기록 → 결과 복사</b>로 결과를 보내 주세요.</li>
+  </ol>
+  <button id="go">시작</button>
+</div></div>
+
+<div id="msg"></div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
+const MODEL_BASE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker";
+const MODELS = {
+  lite: `${MODEL_BASE}/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`,
+  full: `${MODEL_BASE}/pose_landmarker_full/float16/1/pose_landmarker_full.task`,
+};
+const COLORS = ["#4dd0e1", "#ffb74d"];
+const PARTS = [["머리",[0]],["어깨",[11,12]],["팔꿈치",[13,14]],["손",[15,16]],["엉덩이",[23,24]],["무릎",[25,26]],["발목",[27,28]],["발끝",[31,32]]];
+const JOINTS = [11,12,13,14,15,16,23,24,25,26,27,28,31,32];
+const TARGET_SEC = 600;
+
+const S = { players: 2, model: "lite", cap: 0, res: 640, clock: false, wide: false };
+const cam = $("#cam"), stage = $("#stage"), ctx = stage.getContext("2d");
+let PoseLandmarker, fileset, landmarker = null, delegate = "-", CONNS = [];
+let stream = null, track = null, devices = [], caps = null, camLabel = "", camSize = "";
+let poses = [], busy = false, running = false, bat = null;
+const view = { ox: 0, oy: 0, dw: 1, dh: 1, cw: 1, ch: 1, ah: 1 };
+const okSince = [0, 0];
+
+// ---------- 메시지 ----------
+let msgTimer = 0;
+function say(text, isErr = false, keep = false) {
+  const m = $("#msg"); m.textContent = text; m.className = isErr ? "err" : ""; m.style.display = "block";
+  clearTimeout(msgTimer); if (!keep) msgTimer = setTimeout(() => (m.style.display = "none"), isErr ? 9000 : 2600);
+}
+window.addEventListener("error", e => say("오류: " + (e.message || e.error), true));
+window.addEventListener("unhandledrejection", e => say("오류: " + (e.reason?.message || e.reason), true));
+
+// ---------- 측정값 ----------
+const M = {};
+function resetLog() {
+  Object.assign(M, { secStart: 0, n: 0, ms: 0, frames: 0, people: 0, warm: 3, secs: 0,
+    curFps: 0, curMs: 0, curRender: 0, winFps: 0, winMs: 0, winN: 0, samples: [],
+    det: [0, 0], full: [0, 0], feet: [0, 0], total: 0, bat0: bat ? bat.level : null, done: false });
+}
+resetLog();
+
+function tick(now) {
+  if (!M.secStart) { M.secStart = now; return; }
+  const el = now - M.secStart;
+  if (el < 1000) return;
+  if (el > 2500) { M.secStart = now; M.n = M.ms = M.frames = 0; return; }   // 탭이 가려졌던 구간은 버림
+  M.curFps = M.n / (el / 1000); M.curMs = M.n ? M.ms / M.n : 0; M.curRender = M.frames / (el / 1000);
+  M.secStart = now; M.n = M.ms = M.frames = 0;
+  if (M.warm > 0) { M.warm--; return; }                                       // 처음 몇 초(모델 준비)는 제외
+  if (!landmarker) return;
+  M.secs++; M.winFps += M.curFps; M.winMs += M.curMs; M.winN++;
+  if (M.winN >= 30) {
+    M.samples.push({ t: M.secs, fps: M.winFps / M.winN, ms: M.winMs / M.winN, bat: bat ? Math.round(bat.level * 100) : null });
+    M.winFps = M.winMs = M.winN = 0;
+    if ($("#logbox").style.display === "block") renderLog();
+  }
+  if (!M.done && M.secs >= TARGET_SEC) { M.done = true; say("10분 측정 완료! 발열 기록 → 결과 복사를 눌러 주세요", false, true); }
+}
+
+function summary() {
+  const s = M.samples, n = s.length;
+  if (n < 3) return null;
+  const avg = (arr, k) => arr.reduce((a, x) => a + x[k], 0) / arr.length;
+  const head = s.slice(0, 2), tail = s.slice(-2);
+  const f0 = avg(head, "fps"), f1 = avg(tail, "fps"), m0 = avg(head, "ms"), m1 = avg(tail, "ms");
+  const slow = Math.max(f0 ? 1 - f1 / f0 : 0, m1 ? 1 - m0 / m1 : 0);
+  return { f0, f1, m0, m1, slow };
+}
+const mmss = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0) + "%";
+
+function renderLog() {
+  $("#logtime").textContent = `${mmss(M.secs)} / ${mmss(TARGET_SEC)}`;
+  const r = summary(), v = $("#verdict"), box = $("#logsum");
+  if (!r) { v.textContent = "측정 중… (1분 30초 뒤부터 비교됩니다)"; v.style.color = ""; box.textContent = ""; }
+  else {
+    const p = Math.round(r.slow * 100);
+    if (p < 10) { v.textContent = `안정 — 속도 저하 ${Math.max(p, 0)}%`; v.style.color = "#8be28b"; }
+    else if (p < 30) { v.textContent = `주의 — 속도 저하 ${p}%`; v.style.color = "#ffd54f"; }
+    else { v.textContent = `발열로 인한 성능 저하 의심 — ${p}%`; v.style.color = "#ff8a80"; }
+    box.innerHTML = `인식 속도: 처음 <b>${r.f0.toFixed(1)}</b> → 최근 <b>${r.f1.toFixed(1)}</b> 회/초<br>1회 처리 시간: 처음 <b>${r.m0.toFixed(0)}</b> → 최근 <b>${r.m1.toFixed(0)}</b> ms`
+      + (bat ? `<br>배터리: ${M.bat0 != null ? Math.round(M.bat0 * 100) + "% → " : ""}${Math.round(bat.level * 100)}%${bat.charging ? " (충전 중 — 발열이 더 큽니다)" : ""}` : "");
+  }
+  const c = $("#chart"), g = c.getContext("2d"), W = c.width, H = c.height, s = M.samples;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (H * i) / 4); g.lineTo(W, (H * i) / 4); g.stroke(); }
+  if (!s.length) return;
+  const top = Math.max(10, ...s.map(x => x.fps)) * 1.15, slots = Math.max(TARGET_SEC / 30, s.length);
+  const X = i => 20 + ((W - 40) * i) / (slots - 1), Y = f => H - 14 - ((H - 28) * f) / top;
+  g.strokeStyle = "#4dd0e1"; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath();
+  s.forEach((x, i) => (i ? g.lineTo(X(i), Y(x.fps)) : g.moveTo(X(i), Y(x.fps)))); g.stroke();
+  g.fillStyle = "#4dd0e1"; s.forEach((x, i) => { g.beginPath(); g.arc(X(i), Y(x.fps), 5, 0, 6.3); g.fill(); });
+  g.fillStyle = "#8b98a5"; g.font = "22px system-ui"; g.fillText(`${top.toFixed(0)}회/초`, 8, 24); g.fillText("0", 8, H - 6);
+}
+
+function reportText() {
+  const r = summary(), L = [];
+  L.push("[닌자 도장 인식 시험 결과]");
+  L.push("기기: " + navigator.userAgent);
+  L.push(`화면: ${innerWidth}x${innerHeight} (배율 ${devicePixelRatio})`);
+  L.push(`카메라: ${camLabel || "?"} / ${camSize}${caps?.zoom ? ` / 줌 ${track?.getSettings().zoom ?? "?"} (범위 ${caps.zoom.min}~${caps.zoom.max})` : " / 줌 조절 불가"} / 카메라 수 ${devices.length}`);
+  L.push(`설정: ${S.players}인 · ${S.model} · ${delegate} · 인식 제한 ${S.cap || "없음"}`);
+  L.push(`측정 시간: ${mmss(M.secs)}`);
+  if (r) {
+    L.push(`인식 속도: 처음 ${r.f0.toFixed(1)} → 최근 ${r.f1.toFixed(1)} 회/초`);
+    L.push(`1회 처리: 처음 ${r.m0.toFixed(0)} → 최근 ${r.m1.toFixed(0)} ms`);
+    L.push(`속도 저하: ${Math.round(r.slow * 100)}%`);
+  } else L.push(`인식 속도(현재): ${M.curFps.toFixed(1)} 회/초, 1회 ${M.curMs.toFixed(0)} ms — 비교하기엔 측정 시간이 짧음`);
+  if (bat) L.push(`배터리: ${M.bat0 != null ? Math.round(M.bat0 * 100) + "% → " : ""}${Math.round(bat.level * 100)}% (${bat.charging ? "충전 중" : "충전 안 함"})`);
+  for (let i = 0; i < S.players; i++)
+    L.push(`${i + 1}번: 감지 ${pct(M.det[i], M.total)} · 전신 ${pct(M.full[i], M.total)} · 발 ${pct(M.feet[i], M.total)}`);
+  L.push("30초 단위(시간 | 회/초 | ms | 배터리):");
+  M.samples.forEach(x => L.push(`${mmss(x.t)} | ${x.fps.toFixed(1)} | ${x.ms.toFixed(0)} | ${x.bat ?? "-"}`));
+  return L.join("\n");
+}
+
+// ---------- 카메라 ----------
+function stopCamera() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = track = null; }
+async function openCamera(deviceId) {
+  stopCamera();
+  const [w, h] = S.res === 1280 ? [1280, 720] : [640, 480];
+  const video = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } };
+  if (deviceId) video.deviceId = { exact: deviceId }; else video.facingMode = { ideal: "environment" };
+  stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+  cam.srcObject = stream; await cam.play();
+  track = stream.getVideoTracks()[0];
+  const st = track.getSettings();
+  camLabel = track.label || ""; camSize = `${cam.videoWidth}x${cam.videoHeight}`;
+  devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+  const idx = Math.max(0, devices.findIndex(d => d.deviceId === st.deviceId));
+  $("#camBtn").textContent = devices.length > 1 ? `카메라 바꾸기 (${idx + 1}/${devices.length})` : "카메라 1개";
+  caps = track.getCapabilities ? track.getCapabilities() : null;
+  const wb = $("#wideBtn"); S.wide = false; wb.classList.remove("on");
+  wb.style.display = caps?.zoom && caps.zoom.min < caps.zoom.max ? "" : "none";
+  if (caps?.zoom) wb.textContent = `가장 넓게 (줌 ${caps.zoom.min}~${caps.zoom.max})`;
+  resetLog();
+}
+async function nextCamera() {
+  if (busy || devices.length < 2) return; busy = true;
+  try {
+    const cur = track?.getSettings().deviceId, i = devices.findIndex(d => d.deviceId === cur);
+    await openCamera(devices[(i + 1) % devices.length].deviceId);
+    say(camLabel || "카메라 변경");
+  } catch (e) { say("이 카메라는 열 수 없습니다: " + e.message, true); try { await openCamera(); } catch {} }
+  busy = false;
+}
+async function toggleWide() {
+  if (!caps?.zoom || !track) return;
+  S.wide = !S.wide;
+  const z = S.wide ? caps.zoom.min : Math.min(Math.max(1, caps.zoom.min), caps.zoom.max);
+  try { await track.applyConstraints({ advanced: [{ zoom: z }] }); $("#wideBtn").classList.toggle("on", S.wide); say(`줌 ${z}`); resetLog(); }
+  catch (e) { say("줌을 바꿀 수 없습니다: " + e.message, true); }
+}
+
+// ---------- 인식 엔진 ----------
+async function buildLandmarker() {
+  if (landmarker) { try { landmarker.close(); } catch {} landmarker = null; }
+  const opt = d => ({ baseOptions: { modelAssetPath: MODELS[S.model], delegate: d }, runningMode: "VIDEO", numPoses: S.players,
+    minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+  try { landmarker = await PoseLandmarker.createFromOptions(fileset, opt("GPU")); delegate = "GPU"; }
+  catch (e) { landmarker = await PoseLandmarker.createFromOptions(fileset, opt("CPU")); delegate = "CPU"; }
+  resetLog();
+}
+
+const seen = p => !!p && (p.visibility ?? 1) > 0.6 && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+function assign(landmarks, now) {
+  const list = (landmarks || []).filter(lm => lm && lm.length >= 33).map(lm => ({
+    lm, cx: 1 - (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4,
+    parts: PARTS.map(([, idx]) => idx.filter(i => seen(lm[i])).length / idx.length),
+  })).sort((a, b) => a.cx - b.cx).slice(0, S.players);
+  M.total++; M.people += list.length;
+  for (let i = 0; i < 2; i++) {
+    const p = list[i];
+    if (!p) { okSince[i] = 0; continue; }
+    const full = p.parts.every(v => v === 1);
+    M.det[i]++; if (full) M.full[i]++; if (p.parts[6] === 1 && p.parts[7] === 1) M.feet[i]++;
+    okSince[i] = full ? okSince[i] || now : 0;
+  }
+  return list;
+}
+
+// ---------- 그리기 ----------
+function fit() {
+  const dpr = Math.min(devicePixelRatio || 1, 1.5), cw = Math.round(innerWidth * dpr), ch = Math.round(innerHeight * dpr);
+  if (stage.width !== cw || stage.height !== ch) { stage.width = cw; stage.height = ch; }
+  const panel = $("#panel"), ah = ch - (panel.style.display === "flex" ? Math.round(panel.offsetHeight * dpr) : 0);   // 설정 줄이 발을 가리지 않게
+  const vw = cam.videoWidth || 4, vh = cam.videoHeight || 3, k = Math.min(cw / vw, ah / vh);
+  Object.assign(view, { cw, ch, ah, dw: vw * k, dh: vh * k, ox: (cw - vw * k) / 2, oy: (ah - vh * k) / 2 });
+}
+function drawPose(p, color) {
+  const X = q => view.ox + (1 - q.x) * view.dw, Y = q => view.oy + q.y * view.dh, lw = Math.max(3, view.dh * 0.012);
+  ctx.lineCap = "round"; ctx.strokeStyle = color; ctx.lineWidth = lw;
+  for (const c of CONNS) {
+    if (c.start < 11 || c.end < 11) continue;
+    const a = p.lm[c.start], b = p.lm[c.end]; if (!seen(a) || !seen(b)) continue;
+    ctx.beginPath(); ctx.moveTo(X(a), Y(a)); ctx.lineTo(X(b), Y(b)); ctx.stroke();
+  }
+  ctx.fillStyle = "#fff";
+  for (const i of JOINTS) { const q = p.lm[i]; if (!seen(q)) continue; ctx.beginPath(); ctx.arc(X(q), Y(q), lw * 0.85, 0, 6.3); ctx.fill(); }
+  const n = p.lm[0], le = p.lm[7], re = p.lm[8];
+  if (seen(n)) {
+    let r = lw * 3.5; if (le && re) r = Math.max(r, Math.hypot((le.x - re.x) * view.dw, (le.y - re.y) * view.dh) * 0.8);
+    ctx.beginPath(); ctx.arc(X(n), Y(n), r, 0, 6.3); ctx.stroke();
+  }
+}
+function chip(x, y, w, h, text, state, color) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2);
+  if (state === 1) { ctx.fillStyle = color; ctx.fill(); ctx.fillStyle = "#06222a"; }
+  else { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fill(); ctx.strokeStyle = state > 0 ? "#ffd54f" : "rgba(255,255,255,.3)"; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = state > 0 ? "#ffd54f" : "#8b98a5"; }
+  ctx.fillText((state === 1 ? "✓ " : state > 0 ? "½ " : "· ") + text, x + w / 2, y + h / 2 + 1);
+}
+function drawChecklist(i, p, now) {
+  const fs = Math.max(11, view.ah * 0.036), h = fs * 1.7, w = fs * 5.6, gap = fs * 0.4, pad = fs * 0.8;
+  const x = i === 0 ? pad : view.cw - pad - w, color = COLORS[i];
+  let y = view.ah * 0.15;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `700 ${fs}px system-ui,sans-serif`;
+  ctx.fillStyle = color; ctx.shadowColor = "#000"; ctx.shadowBlur = 6; ctx.fillText(`${i + 1}번 닌자`, x + w / 2, y); ctx.shadowBlur = 0;
+  y += h * 0.75;
+  if (!p) { ctx.font = `${fs * 0.85}px system-ui,sans-serif`; ctx.fillStyle = "#c5d0da"; ctx.shadowBlur = 6; ctx.fillText("찾는 중…", x + w / 2, y + h / 2); ctx.shadowBlur = 0; return; }
+  ctx.font = `600 ${fs * 0.82}px system-ui,sans-serif`;
+  PARTS.forEach(([name], k) => { chip(x, y, w, h, name, p.parts[k], color); y += h + gap; });
+  if (okSince[i] && now - okSince[i] > 1000) {
+    const n = p.lm[0], cx = view.ox + (1 - n.x) * view.dw, cy = Math.max(view.ah * 0.2, view.oy + n.y * view.dh - view.dh * 0.14);
+    ctx.font = `900 ${view.ah * 0.1}px system-ui,sans-serif`; ctx.lineWidth = view.ah * 0.012; ctx.strokeStyle = "#06222a"; ctx.fillStyle = color;
+    ctx.strokeText("OK!", cx, cy); ctx.fillText("OK!", cx, cy);
+  }
+}
+
+let lastVT = -1, lastInfer = 0;
+function loop(now) {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  fit(); M.frames++;
+  ctx.fillStyle = "#0b0f14"; ctx.fillRect(0, 0, view.cw, view.ch);
+  if (cam.readyState >= 2) {
+    ctx.save(); ctx.translate(view.ox + view.dw, view.oy); ctx.scale(-1, 1); ctx.drawImage(cam, 0, 0, view.dw, view.dh); ctx.restore();
+    const gapMs = S.cap ? 1000 / S.cap - 3 : 0;
+    if (landmarker && !busy && cam.currentTime !== lastVT && now - lastInfer >= gapMs) {
+      lastVT = cam.currentTime; lastInfer = now;
+      const t0 = performance.now();
+      try { const res = landmarker.detectForVideo(cam, t0); M.n++; M.ms += performance.now() - t0; poses = assign(res.landmarks, now); }
+      catch (e) { say("인식 오류: " + e.message, true); }
+    }
+  }
+  poses.forEach((p, i) => drawPose(p, COLORS[i]));
+  for (let i = 0; i < S.players; i++) drawChecklist(i, poses[i], now);
+  if (S.clock) $("#clocknum").textContent = ((performance.now() / 1000) % 100).toFixed(2).padStart(5, "0");
+  const before = M.secStart; tick(now); if (M.secStart !== before) hud();
+}
+function hud() {
+  const people = poses.length, land = innerWidth >= innerHeight;
+  $("#hud").innerHTML = `인식 <b>${M.curFps.toFixed(1)}</b>회/초 · 1회 <b>${M.curMs.toFixed(0)}</b>ms · 화면 ${M.curRender.toFixed(0)}fps · 사람 <b>${people}</b>명 · 발열 측정 ${mmss(M.secs)}`
+    + `<div class="sub">${camSize} · ${delegate} · ${S.model}${S.cap ? " · 제한 " + S.cap : ""}${bat ? " · 배터리 " + Math.round(bat.level * 100) + "%" + (bat.charging ? " (충전 중)" : "") : ""}${land ? "" : " · ⚠ 폰을 가로로 돌려 주세요"}</div>`;
+}
+
+// ---------- 조작 ----------
+function paintSegs() {
+  document.querySelectorAll(".seg").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", String(S[seg.dataset.key]) === b.dataset.v)));
+}
+document.querySelectorAll(".seg").forEach(seg => seg.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b || busy) return;
+  const key = seg.dataset.key, v = key === "model" ? b.dataset.v : Number(b.dataset.v);
+  if (S[key] === v) return;
+  S[key] = v; paintSegs(); busy = true;
+  try {
+    if (key === "players") { await landmarker.setOptions({ numPoses: v }); poses = []; resetLog(); }
+    else if (key === "model") { say("모델을 바꾸는 중…", false, true); await buildLandmarker(); say("모델 변경 완료"); }
+    else if (key === "res") { await openCamera(track?.getSettings().deviceId); }
+    else resetLog();
+  } catch (err) { say("설정을 바꾸지 못했습니다: " + err.message, true); }
+  busy = false;
+}));
+$("#camBtn").onclick = nextCamera;
+$("#wideBtn").onclick = toggleWide;
+$("#clockBtn").onclick = () => { S.clock = !S.clock; $("#clock").style.display = S.clock ? "block" : "none"; $("#clockBtn").classList.toggle("on", S.clock); };
+$("#logBtn").onclick = () => { $("#logbox").style.display = "block"; renderLog(); };
+$("#closeLog").onclick = () => ($("#logbox").style.display = "none");
+$("#gear").onclick = () => { const p = $("#panel"); p.style.display = p.style.display === "none" ? "flex" : "none"; };
+$("#copyBtn").onclick = async () => {
+  const text = reportText();
+  try { await navigator.clipboard.writeText(text); say("복사했습니다. 대화창에 붙여 넣어 주세요"); }
+  catch {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;inset:10% 5%;z-index:9;font-size:12px";
+    document.body.appendChild(ta); ta.select(); say("자동 복사가 안 됩니다. 글자를 길게 눌러 복사한 뒤 화면을 누르면 닫힙니다", false, true);
+    ta.onblur = () => ta.remove();
+  }
+};
+
+let wake = null;
+async function keepAwake() { try { wake = await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && running) keepAwake(); });
+
+$("#go").onclick = async () => {
+  const go = $("#go"); go.disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("이 브라우저에서는 카메라를 쓸 수 없습니다. https 주소로 Chrome 또는 삼성 인터넷에서 열어 주세요.");
+    try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.("landscape"); } catch {}
+    keepAwake();
+    try { bat = await navigator.getBattery?.(); } catch {}
+    go.textContent = "카메라 여는 중…"; await openCamera();
+    go.textContent = "인식 엔진 받는 중… (처음 한 번, 수 초)";
+    const lib = await import(`${LIB}/vision_bundle.mjs`);
+    PoseLandmarker = lib.PoseLandmarker; CONNS = PoseLandmarker.POSE_CONNECTIONS || [];
+    fileset = await lib.FilesetResolver.forVisionTasks(`${LIB}/wasm`);
+    await buildLandmarker();
+    $("#intro").style.display = "none"; $("#panel").style.display = "flex"; $("#gear").style.display = "block";
+    paintSegs(); running = true; requestAnimationFrame(loop);
+    say("2.5~3m 뒤로 물러나 전신이 보이게 서 주세요");
+  } catch (e) {
+    go.disabled = false; go.textContent = "다시 시도";
+    const hint = e.name === "NotAllowedError" ? "카메라 권한을 허용해 주세요." : e.name === "NotFoundError" ? "카메라를 찾지 못했습니다." : /fetch|import|load/i.test(e.message || "") ? "인터넷 연결을 확인해 주세요." : "";
+    say(`시작하지 못했습니다. ${hint} (${e.message || e})`, true);
+  }
+};
+</script>
+</body>
+</html>
