@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1640">
+<title>살롱 스포츠 · 비밀 창문 닦기</title>
+<style>
+  :root { --ink:#fff6e8; --night:#1b1640; --pick:#ffcf4a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--night); color:var(--ink); overflow:hidden;
+    font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif; }
+  #stage { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #cam { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  button { font:inherit; color:var(--ink); background:rgba(0,0,0,.6); border:2px solid rgba(255,255,255,.25); border-radius:12px; padding:10px 14px; }
+  #gear { position:fixed; right:calc(10px + env(safe-area-inset-right)); bottom:10px; width:46px; height:46px; padding:0; border-radius:50%; display:none; }
+  #panel { position:fixed; right:10px; bottom:66px; display:none; flex-direction:column; gap:8px; }
+  #intro { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:18px; background:var(--night); overflow:auto; }
+  #intro .card { width:min(560px,100%); }
+  #intro h1 { margin:0 0 6px; font-size:24px; }
+  #intro p, #intro li { font-size:14px; line-height:1.65; color:#d9d3f2; }
+  #intro ol { padding-left:20px; }
+  #go { width:100%; padding:14px; font-size:18px; font-weight:700; background:var(--pick); color:#3a2500; border:0; }
+  #inapp { border:2px solid var(--pick); border-radius:12px; padding:10px 12px; margin-bottom:12px; }
+  #inapp a { display:block; text-align:center; padding:11px; border-radius:10px; background:var(--pick); color:#3a2500; font-weight:700; text-decoration:none; }
+  #msg { position:fixed; left:50%; bottom:5%; transform:translateX(-50%); max-width:90vw; display:none;
+    background:rgba(0,0,0,.85); border-radius:12px; padding:10px 14px; font-size:14px; text-align:center; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted></video>
+<button id="gear" aria-label="설정 열기/닫기">⚙</button>
+<div id="panel">
+  <button id="camBtn">카메라 바꾸기</button>
+  <button id="pipBtn">카메라 작은 창</button>
+  <button id="redoBtn">처음부터</button>
+</div>
+<div id="intro"><div class="card">
+  <h1>비밀 창문 닦기</h1>
+  <p>몸으로 하는 거실 게임입니다. 영상은 폰 안에서만 처리되고 저장·전송되지 않습니다.</p>
+  <ol>
+    <li>폰을 <b>가로로</b> TV 아래에 세우고 Smart View로 TV에 연결합니다.</li>
+    <li>주변 1m를 치우고 2.5~3m 뒤에 섭니다. 뛰지 않아요.</li>
+    <li>고를 때는 <b>손을 들어 1.5초</b>, 확인은 <b>두 팔로 머리 위 동그라미</b>.</li>
+  </ol>
+  <div id="inapp" hidden><p><b>카카오톡 같은 앱 안에서 열렸습니다.</b> Chrome에서 열어 주세요.</p><a id="toChrome">Chrome으로 열기</a></div>
+  <button id="go">시작</button>
+</div></div>
+<div id="msg"></div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const cam = $("#cam"), stage = $("#stage"), g = stage.getContext("2d");
+const PC = ["#4dd0e1", "#ffb74d"];          // 1번·2번 색
+const CAP = 20;                             // 발열 예산: 초당 인식 횟수
+const ROUNDS = 3, ROUND_SEC = 60, REST_SEC = 10, DWELL = 1.5;
+const LEVELS = [
+  { name:"새싹 닌자", sub:"하 · 5세부터", reach:[.6,.8],   arc:[60,175], size:.34, hold:.8,  gap:3.0 },
+  { name:"수련 닌자", sub:"중",           reach:[.8,.95],  arc:[35,180], size:.28, hold:1.2, gap:2.2 },
+  { name:"그림자 닌자", sub:"상 · 어른 운동", reach:[.95,1.12], arc:[8,180], size:.22, hold:1.6, gap:1.6 },
+];
+
+/* ---------- 아바타 ---------- */
+const AVATARS = [
+  { id:"star",  name:"반짝이", hw:112, bw:90, ink:"#8a4a78", arm:"#ffe2d3", sleeve:"#f9b8dc", leg:"#ffffff", shoe:"#ff7fb6", spark:"#ffd84a" },
+  { id:"leaf",  name:"새록이", hw:94,  bw:90, ink:"#46703f", arm:"#ffe2d3", sleeve:"#9fd36b", leg:"#ffe2d3", shoe:"#6fbe4f", spark:"#b9ee6a" },
+  { id:"mochi", name:"몽실이", hw:104, bw:72, ink:"#6b4a3a", arm:"#fdf8ef", sleeve:"#fdf8ef", leg:"#fdf8ef", shoe:"#fdf8ef", spark:"#9fd8ff" },
+  { id:"chick", name:"콩알이", hw:100, bw:76, ink:"#b0752a", arm:"#ffdc70", sleeve:"#ffdc70", leg:"#ffa53d", shoe:"#ff9226", spark:"#ffc93c" },
+  { id:"tiger", name:"어흥이", hw:110, bw:74, ink:"#5a3418", arm:"#f59a3c", sleeve:"#e4503f", leg:"#f59a3c", shoe:"#f59a3c", paw:"#fff3df", stripe:"#5a3418", spark:"#ffcf4a" },
+  { id:"snow",  name:"설기",   hw:104, bw:74, ink:"#6c7694", arm:"#f5f8ff", sleeve:"#cfe5f7", leg:"#f5f8ff", shoe:"#f5f8ff", paw:"#ffffff", stripe:"#8a93ad", spark:"#8fd3ff" },
+];
+const ART = {};
+for (const a of AVATARS) { ART[a.id] = {}; for (const k of ["head","body"]) { const m = new Image(); m.src = `avatar_art/${a.id}_${k}.png`; ART[a.id][k] = m; } }
+const ready = m => m && m.complete && m.naturalWidth > 0;
+
+/* J: 바닥 가운데를 (0,0)으로 한 아바타 단위 좌표 (몸통 길이 52) */
+function drawAvatar(a, J, t) {
+  const path = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach((q,i) => i ? g.lineTo(q.x,q.y) : g.moveTo(q.x,q.y)); g.stroke(); };
+  const tube = (pts, w, c) => { path(pts, w+4, a.ink); path(pts, w, c); };
+  const oval = (x, y, rx, ry, c, line=2) => { g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.fillStyle = c; g.fill(); if (line) { g.strokeStyle = a.ink; g.lineWidth = line; g.stroke(); } };
+  const lean = Math.atan2(J.neck.x - J.hip.x, J.hip.y - J.neck.y);
+  g.lineCap = g.lineJoin = "round";
+  oval(J.hip.x, 2, 52, 7, "rgba(0,0,0,.28)", 0);
+  if (a.stripe) {
+    const s = Math.sin(t*3)*14, tail = () => { g.beginPath(); g.moveTo(J.hip.x+12, J.hip.y-4); g.bezierCurveTo(J.hip.x+68, J.hip.y+14, J.hip.x+76, J.hip.y-34, J.hip.x+56+s, J.hip.y-52); g.stroke(); };
+    g.strokeStyle = a.ink; g.lineWidth = 15; tail(); g.strokeStyle = a.arm; g.lineWidth = 11; tail();
+  }
+  for (const k of ["l","r"]) { const f = J[k+"a"]; tube([J[k+"h"], J[k+"k"], f], 14, a.leg); oval(f.x + (k==="l"?-4:4), f.y-2, 13, 8, a.shoe); }
+  const body = ART[a.id].body;
+  if (ready(body)) { const h = a.bw * body.naturalHeight / body.naturalWidth; g.save(); g.translate(J.neck.x, J.neck.y-3); g.rotate(lean); g.drawImage(body, -a.bw/2, 0, a.bw, h); g.restore(); }
+  else tube([J.neck, J.hip], 30, a.sleeve);
+  const head = ART[a.id].head;
+  g.save(); g.translate(J.neck.x, J.neck.y+8); g.rotate(lean*.6);
+  if (ready(head)) { const h = a.hw * head.naturalHeight / head.naturalWidth; g.drawImage(head, -a.hw/2, -h, a.hw, h); }
+  else oval(0, -38, 36, 36, a.arm);
+  g.restore();
+  for (const k of ["l","r"]) {
+    const S = J[k+"s"], E = J[k+"e"], W = J[k+"w"];
+    tube([S, E, W], 11, a.arm);
+    const C = { x:S.x+(E.x-S.x)*.34, y:S.y+(E.y-S.y)*.34 }; path([S, C], 15, a.ink); path([S, C], 12, a.sleeve);
+    oval(W.x, W.y, 9, 9, a.paw || a.arm);
+  }
+}
+
+/* ---------- 상태 ---------- */
+let landmarker = null, stream = null, running = false, busy = false, pip = false;
+let W = 1, H = 1, view = { ox:0, oy:0, dw:1, dh:1 };
+const newPlayer = i => ({ i, raw:null, pt:{}, seenAt:-9, hold:{}, avatar:i ? 3 : 0, level:null, picked:false,
+  arm:0, torso:0, baseX:0, baseY:0, upper:false, calib:0, stepAt:0, score:0, wiped:0, high:0, hands:[], full:0 });
+let players = [newPlayer(0), newPlayer(1)];
+const G = { step:"count", at:0, n:2, count:0, countSince:0, round:1, left:ROUND_SEC, lv:1, team:0, cleared:0, patches:[], fx:[], spawn:[0,0], paused:false, stuck:0, best:0, last:[null,null] };
+const active = () => players.slice(0, G.n);
+const now = () => performance.now() / 1000;
+function go(step) { G.step = step; G.at = now(); players.forEach(p => { p.hold = {}; p.stepAt = G.at; }); }
+function restart() { players = [newPlayer(0), newPlayer(1)]; Object.assign(G, { step:"count", n:2, count:0, last:[null,null], paused:false }); go("count"); landmarker?.setOptions({ numPoses:2 }); }
+
+/* ---------- 인식 ---------- */
+const seen = q => !!q && (q.visibility ?? 1) > .55 && q.x >= -.02 && q.x <= 1.02 && q.y >= -.02 && q.y <= 1.02;
+function assign(list) {
+  const people = (list || []).filter(lm => lm?.length >= 33 && seen(lm[11]) && seen(lm[12]))
+    .map(lm => ({ lm, cx: 1 - (lm[11].x + lm[12].x) / 2 })).sort((a,b) => a.cx - b.cx).slice(0, G.n);
+  const slot = [null, null], last = G.last;
+  if (G.n === 1) slot[0] = people[0] || null;
+  else {                                       // 마지막 자리에 가까운 번호를 준다
+    const d = (p,i) => Math.abs(p.cx - (last[i] ?? (i ? .75 : .25)));
+    if (people.length === 1) slot[d(people[0],0) <= d(people[0],1) ? 0 : 1] = people[0];
+    else if (people.length === 2) { const [a,b] = people, keep = d(a,0)+d(b,1) <= d(a,1)+d(b,0); slot[0] = keep?a:b; slot[1] = keep?b:a; }
+  }
+  const t = now();
+  players.forEach((p,i) => { const s = slot[i]; if (s) { p.raw = s.lm; p.seenAt = t; last[i] = s.cx; } });
+  if (G.step === "count" && people.length !== G.count) { G.count = people.length; G.countSince = t; }
+}
+const present = p => now() - p.seenAt < .4;
+
+/* 화면 좌표로 바꾸고 떨림을 줄인다. 안 보이는 지점은 마지막 값을 유지 */
+function smooth(p, dt) {
+  if (!p.raw || !present(p)) return;
+  const k = 1 - Math.exp(-dt * 18);
+  for (const i of [0,11,12,13,14,15,16,19,20,23,24,25,26,27,28]) {
+    const q = p.raw[i]; if (!seen(q)) { if (p.pt[i]) p.pt[i].ok = false; continue; }
+    const x = view.ox + (1 - q.x) * view.dw, y = view.oy + q.y * view.dh, o = p.pt[i];
+    p.pt[i] = o ? { x:o.x + (x-o.x)*k, y:o.y + (y-o.y)*k, ok:true } : { x, y, ok:true };
+  }
+}
+const mid = (a,b) => ({ x:(a.x+b.x)/2, y:(a.y+b.y)/2 });
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+function body(p) {
+  const P = p.pt; if (!P[11] || !P[12]) return null;
+  const neck = mid(P[11], P[12]), sw = Math.max(20, dist(P[11], P[12]));
+  const hip = P[23] && P[24] ? mid(P[23], P[24]) : { x:neck.x, y:neck.y + sw*1.35 };
+  const torso = p.torso || Math.max(sw*.9, dist(neck, hip));
+  return { P, neck, hip, sw, torso, nose:P[0] || { x:neck.x, y:neck.y - torso*.45 } };
+}
+function handsOf(p, b) {
+  return [[13,15,19],[14,16,20]].map(([e,w,f]) => {
+    const E = b.P[e], Wr = b.P[w], F = b.P[f];
+    if (!Wr?.ok) return null;
+    return F?.ok ? { x:F.x, y:F.y } : E ? { x:Wr.x + (Wr.x-E.x)*.3, y:Wr.y + (Wr.y-E.y)*.3 } : { x:Wr.x, y:Wr.y };
+  });
+}
+/* 관절 → 아바타 좌표. 안 보이는 팔·다리는 내린 자세 */
+function avatarJoints(p, b) {
+  const s = b.torso / 52, P = b.P, has = i => P[i];
+  const down = (o, dx, dy) => ({ x:o.x + dx*s, y:o.y + dy*s });
+  const J = { hip:b.hip, neck:b.neck };
+  for (const [k, side, se, el, wr, hp, kn, an] of [["l",-1,11,13,15,23,25,27],["r",1,12,14,16,24,26,28]]) {
+    J[k+"s"] = has(se);
+    J[k+"e"] = has(el) || down(J[k+"s"], side*10, 34);
+    J[k+"w"] = has(wr) || down(J[k+"e"], side*6, 32);
+    J[k+"h"] = has(hp) || down(b.hip, side*15, 0);
+    J[k+"k"] = has(kn) || down(J[k+"h"], side*2, 30);
+    J[k+"a"] = has(an) || down(J[k+"k"], side*1, 30);
+  }
+  const floor = Math.max(J.la.y, J.ra.y), ox = b.hip.x, out = {};
+  for (const k in J) out[k] = { x:(J[k].x - ox)/s, y:(J[k].y - floor)/s };
+  return { J:out, ox, floor, s };
+}
+
+/* ---------- 동작 판정 ---------- */
+function isO(b) {
+  const l = b.P[15], r = b.P[16], le = b.P[13], re = b.P[14];
+  if (!l?.ok || !r?.ok || !le || !re) return false;
+  return l.y < b.nose.y - b.sw*.15 && r.y < b.nose.y - b.sw*.15 && Math.abs(l.x-r.x) < b.sw*1.2 && Math.abs(le.x-re.x) > Math.abs(l.x-r.x);
+}
+function isX(b) {
+  const l = b.P[15], r = b.P[16]; if (!l?.ok || !r?.ok) return false;
+  const inChest = q => q.y > b.neck.y - b.torso*.15 && q.y < b.hip.y - b.torso*.15 && Math.abs(q.x - b.neck.x) < b.sw*.9;
+  return inChest(l) && inChest(r) && l.x - r.x > b.sw*.25;     // 왼손이 오른손보다 오른쪽 = 엇갈림
+}
+/* key 동작을 sec 동안 유지하면 true. 0.3초 흔들림은 봐준다 */
+function held(p, key, cond, sec) {
+  const t = now(), h = p.hold[key] || (p.hold[key] = { since:0, last:0 });
+  if (cond) { if (!h.since || t - h.last > .3) h.since = t; h.last = t; }
+  else if (t - h.last > .3) h.since = 0;
+  h.k = h.since ? Math.min(1, (t - h.since)/sec) : 0;
+  return h.k >= 1;
+}
+
+/* ---------- 창밖 풍경 (한 번만 그림) ---------- */
+let scene = null;
+function makeScene() {
+  scene = document.createElement("canvas"); scene.width = W; scene.height = H;
+  const c = scene.getContext("2d");
+  const sky = c.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#1b1640"); sky.addColorStop(.65,"#4a3b8f"); sky.addColorStop(1,"#c9668d");
+  c.fillStyle = sky; c.fillRect(0,0,W,H);
+  let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  c.fillStyle = "#fff"; for (let i = 0; i < 70; i++) { c.globalAlpha = .25 + rnd()*.6; c.beginPath(); c.arc(rnd()*W, rnd()*H*.55, 1 + rnd()*H*.003, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+  c.fillStyle = "#ffe9ad"; c.beginPath(); c.arc(W*.8, H*.2, H*.09, 0, 7); c.fill();
+  const roof = (x, y, w, col) => {             // 기와지붕 집
+    c.fillStyle = col; c.fillRect(x + w*.14, y, w*.72, H-y);
+    c.beginPath(); c.moveTo(x, y+H*.015); c.quadraticCurveTo(x+w*.2, y, x+w*.3, y-H*.07); c.lineTo(x+w*.7, y-H*.07);
+    c.quadraticCurveTo(x+w*.8, y, x+w, y+H*.015); c.closePath(); c.fill();
+    c.fillStyle = "#ffcf6e"; for (const dx of [.3,.58]) c.fillRect(x+w*dx, y+H*.05, w*.12, H*.045);
+  };
+  for (let i = -1; i < 6; i++) roof(i*W*.2 + rnd()*W*.04, H*(.66 + rnd()*.08), W*.2, i%2 ? "#241c4d" : "#2f255e");
+  c.fillStyle = "#171233"; c.fillRect(0, H*.9, W, H*.1);
+  c.strokeStyle = "#8a5a44"; c.lineWidth = H*.025; c.strokeRect(H*.012, H*.012, W-H*.024, H-H*.024);   // 창틀
+}
+
+/* ---------- 그리기 도구 ---------- */
+function text(str, x, y, size, color = "#fff6e8", align = "center") {
+  g.font = `800 ${size}px system-ui,"Malgun Gothic",sans-serif`; g.textAlign = align; g.textBaseline = "middle";
+  g.lineJoin = "round"; g.lineWidth = size*.18; g.strokeStyle = "rgba(20,12,50,.85)"; g.strokeText(str, x, y); g.fillStyle = color; g.fillText(str, x, y);
+}
+function ring(x, y, r, k, color) { g.strokeStyle = color; g.lineWidth = r*.18; g.lineCap = "round"; g.beginPath(); g.arc(x, y, r, -Math.PI/2, -Math.PI/2 + Math.PI*2*k); g.stroke(); }
+function box(x, y, w, h, on, color) {
+  g.beginPath(); g.roundRect(x, y, w, h, H*.03); g.fillStyle = on ? "rgba(255,207,74,.28)" : "rgba(20,12,50,.72)"; g.fill();
+  g.lineWidth = H*.008; g.strokeStyle = on ? color : "rgba(255,255,255,.28)"; g.stroke();
+}
+const laneX = p => G.n === 1 ? W/2 : W*(p.i ? .75 : .25);
+const who = p => `${p.i+1}번`;
+
+/* ---------- 손으로 고르기 ----------
+   손의 몸 기준 위치를 자기 화면 절반에 펼쳐서, 키·팔 길이와 상관없이 모든 칸에 닿게 한다 */
+function cursors(p) {
+  const b = body(p); if (!b || !present(p)) return [];
+  const half = G.n === 1 ? W*.6 : W*.46, arm = p.arm || b.torso*1.2;
+  return handsOf(p, b).map(h => h && h.y < b.hip.y - b.torso*.15
+    ? { x: laneX(p) + (h.x - b.neck.x)/(arm*1.1)*half*.5, y: H*.55 + (h.y - b.neck.y)/arm*H*.36 } : null).filter(Boolean);
+}
+function pick(p, cards, onPick) {
+  const cur = cursors(p); let over = -1;
+  if (now() - G.at > 1) for (const c of cur) cards.forEach((r,i) => { if (c.x > r.x && c.x < r.x+r.w && c.y > r.y && c.y < r.y+r.h) over = i; });
+  cards.forEach((_, i) => { if (held(p, "c"+i, over === i, DWELL)) onPick(i); });
+  cards.forEach((r, i) => { const k = p.hold["c"+i]?.k; if (k > 0) ring(r.x + r.w/2, r.y + r.h/2, Math.min(r.w, r.h)*.36, k, PC[p.i]); });
+  for (const c of cur) { g.beginPath(); g.arc(c.x, c.y, H*.022, 0, 7); g.fillStyle = PC[p.i]; g.fill(); g.lineWidth = H*.006; g.strokeStyle = "#fff"; g.stroke(); }
+}
+
+/* ---------- 단계 ---------- */
+function stepCount(t) {
+  const n = G.count, steady = n > 0 && t - G.countSince > 1.5;
+  box(W*.2, H*.05, W*.6, H*.36, false, "#fff");           // 글씨가 아바타 얼굴에 묻히지 않게
+  text("비밀 창문 닦기", W/2, H*.13, H*.09, "#ffcf4a");
+  if (!steady) { text("뒤로 물러나 서 주세요", W/2, H*.27, H*.055); return; }
+  text(n === 1 ? "1명이 보여요. 혼자 할까요?" : "2명이 보여요. 같이 할까요?", W/2, H*.27, H*.06);
+  text("두 팔로 머리 위에 동그라미 ⭕", W/2, H*.36, H*.042, "#d9d3f2");
+  for (const p of players) {
+    const b = present(p) && body(p); if (!b) continue;
+    if (held(p, "o", isO(b), 1)) return confirmCount(n);
+    if (p.hold.o.k) ring(b.nose.x, b.nose.y, b.torso*.55, p.hold.o.k, PC[p.i]);
+  }
+}
+function confirmCount(n) {
+  if (n === 1 && !present(players[0])) players = [Object.assign(players[1], { i:0 }), newPlayer(1)];
+  G.n = n; G.last = [null,null]; landmarker?.setOptions({ numPoses:n }); go("calib");
+}
+const CALIB = ["똑바로 서 주세요", "두 팔을 옆으로 쭉!", "만세!"];
+function stepCalib(t) {
+  text("닌자 입단 검사", W/2, H*.1, H*.07, "#ffcf4a");
+  for (const p of active()) {
+    const x = laneX(p), b = present(p) && body(p);
+    if (p.calib >= 3) { text("OK!", x, H*.24, H*.12, PC[p.i]); continue; }
+    text(`${who(p)} · ${CALIB[p.calib]}`, x, H*.22, H*.05, PC[p.i]);
+    if (!b) { text("찾는 중…", x, H*.3, H*.036, "#d9d3f2"); p.stepAt = t; continue; }
+    const l = b.P[15], r = b.P[16], wait = t - p.stepAt;
+    let ok = false;
+    if (p.calib === 0) ok = wait > .8 && b.P[23]?.ok !== false && !isO(b);
+    if (p.calib === 1) ok = !!(l?.ok && r?.ok) && Math.abs(l.y - b.P[11].y) < b.torso*.4 && Math.abs(r.y - b.P[12].y) < b.torso*.4 && Math.abs(l.x - r.x) > b.sw*2.4;
+    if (p.calib === 2) ok = !!(l?.ok && r?.ok) && l.y < b.nose.y && r.y < b.nose.y;
+    const done = held(p, "k"+p.calib, ok, p.calib ? .8 : 1.2);
+    ring(x, H*.33, H*.035, p.hold["k"+p.calib].k, PC[p.i]);
+    if (!done && wait < 12) continue;          // 12초가 지나면 어림값으로 넘어감
+    if (p.calib === 0) {
+      p.torso = dist(b.neck, b.hip); p.baseX = b.neck.x; p.baseY = b.neck.y;
+      p.upper = !(b.P[27]?.ok && b.P[28]?.ok); p.arm = p.torso*1.2;
+    }
+    if (p.calib === 1 && done) p.arm = (dist(b.P[11], l) + dist(b.P[12], r))/2*1.15;
+    p.calib++; p.stepAt = t; p.hold = {};
+  }
+  if (active().every(p => p.calib >= 3) && t - Math.max(...active().map(p => p.stepAt)) > 1.2) go("avatar");
+}
+function stepChoose(kind) {
+  const list = kind === "avatar" ? AVATARS : LEVELS;
+  text(kind === "avatar" ? "누구로 놀까요? 손을 올려 골라요" : "어떤 닌자가 될까요?", W/2, H*.1, H*.06, "#ffcf4a");
+  for (const p of active()) {
+    const half = G.n === 1 ? W*.6 : W*.46, x0 = laneX(p) - half/2, gap = H*.02;
+    const cols = 3, cw = (half - gap*(cols-1))/cols;
+    const cards = list.map((_, i) => kind === "avatar"
+      ? { x:x0 + (i%3)*(cw+gap), y:H*.23 + Math.floor(i/3)*H*.32, w:cw, h:H*.29 }
+      : { x:x0 + i*(cw+gap), y:H*.32, w:cw, h:H*.34 });
+    cards.forEach((r, i) => {
+      const chosen = kind === "avatar" ? p.picked && p.avatar === i : p.level === i;
+      box(r.x, r.y, r.w, r.h, chosen, PC[p.i]);
+      const fs = Math.min(H*.038, r.w*.17);
+      if (kind === "avatar") {
+        const m = ART[list[i].id].head, s = Math.min(r.w*.84, r.h*.66);
+        if (ready(m)) { const k = s / Math.max(m.naturalWidth, m.naturalHeight); g.drawImage(m, r.x + r.w/2 - m.naturalWidth*k/2, r.y + r.h*.4 - m.naturalHeight*k/2, m.naturalWidth*k, m.naturalHeight*k); }
+        text(list[i].name, r.x + r.w/2, r.y + r.h*.85, fs);
+      } else {
+        text(["🌱","🥋","🌙"][i], r.x + r.w/2, r.y + r.h*.3, r.w*.34);
+        text(list[i].name, r.x + r.w/2, r.y + r.h*.66, fs);
+        text(list[i].sub, r.x + r.w/2, r.y + r.h*.83, fs*.7, "#d9d3f2");
+      }
+    });
+    const done = kind === "avatar" ? p.picked : p.level !== null;
+    text(done ? `${who(p)} 골랐어요!` : who(p), laneX(p), H*.9, H*.045, PC[p.i]);
+    if (!done) pick(p, cards, i => { if (kind === "avatar") { p.avatar = i; p.picked = true; } else p.level = i; p.stepAt = now(); });
+  }
+  const all = active().every(p => kind === "avatar" ? p.picked : p.level !== null);
+  if (all && now() - Math.max(...active().map(p => p.stepAt)) > 1) kind === "avatar" ? go("level") : startGame();
+}
+
+/* ---------- 창문 닦기 ---------- */
+function startGame() {
+  Object.assign(G, { round:1, lv:1, team:0, cleared:0, patches:[], fx:[], paused:false, stuck:0 });
+  players.forEach(p => Object.assign(p, { score:0, wiped:0, high:0 }));
+  G.best = Number(localStorage.getItem("salon.window.best." + G.n) || 0);
+  startRound();
+}
+function startRound() { G.left = ROUND_SEC; G.patches = []; G.spawn = [0,0]; go("ready"); }
+const rand = (a,b) => a + Math.random()*(b-a);
+function spawn(p) {
+  const L = LEVELS[p.level], r = p.arm*L.size;
+  const sw = p.torso*.75;
+  let x, y;
+  for (let tries = 0; tries < 12; tries++) {
+    const side = Math.random() < .5 ? -1 : 1, a = rand(...L.arc)*Math.PI/180, d = p.arm*rand(...L.reach);
+    x = p.baseX + side*(sw/2 + Math.sin(a)*d); y = p.baseY + Math.cos(a)*d;
+    x = Math.max(r, Math.min(W-r, x)); y = Math.max(H*.14 + r*.5, Math.min(H - r, y));
+    if (G.patches.every(q => Math.hypot(q.x-x, q.y-y) > (q.r+r)*.75)) break;
+  }
+  const blobs = Array.from({ length:5 }, () => ({ dx:rand(-.4,.4)*r, dy:rand(-.4,.4)*r, r:rand(.6,.85)*r }));
+  G.patches.push({ x, y, r, hp:1, owner:p.i, blobs, born:now(), by:[0,0], touched:0, high:y < p.baseY - p.arm*.6 });
+}
+function playFrame(t, dt) {
+  const here = active().filter(present);
+  // 일시정지: X자 2초, 또는 모두 5초 이상 안 보임
+  for (const p of here) { const b = body(p); if (b && held(p, "x", isX(b), 2)) G.paused = true; }
+  if (active().every(p => t - p.seenAt > 5)) G.paused = true;
+  if (G.paused) {
+    text("잠깐 멈춤", W/2, H*.3, H*.11, "#ffcf4a"); text("두 팔로 머리 위 동그라미를 만들면 다시 시작해요", W/2, H*.43, H*.045);
+    for (const p of here) { const b = body(p); if (b && held(p, "o", isO(b), 1)) { G.paused = false; p.hold = {}; } }
+    return;
+  }
+  G.left -= dt;
+  for (const p of active()) {
+    if (!present(p)) { p.hands = []; text("잠깐 쉬는 중", laneX(p), H*.2, H*.045, PC[p.i]); continue; }
+    const b = body(p); if (!b) continue;
+    p.baseX += (b.neck.x - p.baseX)*Math.min(1, dt*.6);     // 옆으로 옮겨 선 만큼만 천천히 따라감
+    const max = Math.min(6, 2 + Math.floor((G.lv+1)/2)), mine = G.patches.filter(q => q.owner === p.i).length;
+    G.spawn[p.i] -= dt;
+    if (G.spawn[p.i] <= 0 && mine < max) { spawn(p); G.spawn[p.i] = mine < 1 ? .5 : Math.max(.8, LEVELS[p.level].gap * .92**(G.lv-1)); }
+    if (mine >= max) { G.stuck += dt; if (G.stuck > 8) { G.lv = Math.max(1, G.lv-1); G.stuck = 0; } }
+    const hs = handsOf(p, b);
+    hs.forEach((h, k) => {
+      if (!h) return;
+      const prev = p.hands[k], move = prev ? Math.min(dist(h, prev), p.arm*.25) : 0, hr = p.arm*.14;
+      for (const q of G.patches) {
+        if (Math.hypot(h.x-q.x, h.y-q.y) > q.r + hr) continue;
+        const d = dt / LEVELS[q.owner === p.i ? p.level : players[q.owner].level].hold + move/(q.r*5);
+        q.hp -= d; q.by[p.i] += d; q.touched = t;
+      }
+    });
+    p.hands = hs;
+  }
+  G.patches = G.patches.filter(q => {
+    if (q.hp > 0) return true;
+    const p = players[G.n === 1 ? 0 : q.by[1] > q.by[0] ? 1 : 0];
+    p.score += 100; p.wiped++; if (q.high) p.high++; G.cleared++; G.stuck = 0;
+    G.fx.push({ x:q.x, y:q.y, r:q.r, t, label:"+100", color:PC[p.i] });
+    if (p.wiped % 5 === 0) { p.score += 100; G.fx.push({ x:q.x, y:q.y - q.r, r:q.r, t, label:"5개 보너스 +100", color:"#ffcf4a" }); }
+    if (G.cleared % (G.n*5) === 0) { G.lv++; G.fx.push({ x:W/2, y:H*.3, r:H*.1, t, label:`Lv ${G.lv}`, color:"#ffcf4a" }); }
+    return false;
+  });
+  if (G.left <= 0) {
+    if (G.round < ROUNDS) go("rest");
+    else {
+      G.team = players[0].score + (G.n > 1 ? players[1].score : 0);
+      const isBest = G.team > G.best; if (isBest) localStorage.setItem("salon.window.best." + G.n, G.team); G.newBest = isBest;
+      go("result");
+    }
+  }
+}
+function drawFog(t) {
+  for (const q of G.patches) {
+    const grow = Math.min(1, (t - q.born)/.5), a = (.3 + .65*Math.max(0, q.hp)) * grow;
+    for (const c of q.blobs) {
+      const x = q.x + c.dx, y = q.y + c.dy, gr = g.createRadialGradient(x, y, 0, x, y, c.r);
+      gr.addColorStop(0, `rgba(236,244,255,${a})`); gr.addColorStop(.65, `rgba(226,236,252,${a*.8})`); gr.addColorStop(1, "rgba(226,236,252,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, c.r, 0, 7); g.fill();
+    }
+    g.setLineDash([q.r*.2, q.r*.16]); g.lineWidth = H*.006; g.strokeStyle = PC[q.owner]; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.stroke(); g.setLineDash([]);
+    if (q.hp < 1) ring(q.x, q.y, q.r*.5, 1 - Math.max(0, q.hp), "#ffcf4a");
+  }
+}
+function drawFx(t) {
+  G.fx = G.fx.filter(f => t - f.t < 1);
+  for (const f of G.fx) {
+    const k = t - f.t; g.globalAlpha = 1 - k;
+    for (let i = 0; i < 6; i++) { const a = i*1.05, d = f.r*(.3 + k); g.fillStyle = "#fff"; g.beginPath(); g.arc(f.x + Math.cos(a)*d, f.y + Math.sin(a)*d, H*.008, 0, 7); g.fill(); }
+    text(f.label, f.x, f.y - k*H*.08, H*.055, f.color); g.globalAlpha = 1;
+  }
+}
+function hud() {
+  text(`${G.round} / ${ROUNDS} 라운드`, W/2, H*.055, H*.038, "#d9d3f2");
+  text(`${Math.max(0, Math.ceil(G.left))}초 · Lv ${G.lv}`, W/2, H*.11, H*.052);
+  for (const p of active()) text(`${who(p)}  ${p.score}점`, p.i ? W*.97 : W*.03, H*.08, H*.055, PC[p.i], p.i ? "right" : "left");
+}
+function stepResult() {
+  box(W*.14, H*.1, W*.72, H*.74, false, "#fff");
+  text("창문이 반짝반짝!", W/2, H*.2, H*.08, "#ffcf4a");
+  const titles = p => p.high >= Math.max(3, p.wiped*.35) ? "하늘까지 쭉쭉상" : p.wiped >= 30 ? "번개 손 닌자상" : "꼼꼼 닦기 닌자상";
+  for (const p of active()) {
+    const x = G.n === 1 ? W/2 : W*(p.i ? .66 : .34);
+    text(`${who(p)} ${AVATARS[p.avatar].name}`, x, H*.34, H*.05, PC[p.i]);
+    text(`${p.score}점`, x, H*.45, H*.1);
+    text(titles(p), x, H*.55, H*.045, "#ffcf4a");
+  }
+  text(G.n > 1 ? `우리 합계 ${G.team}점` : `내 최고 기록 ${Math.max(G.best, G.team)}점`, W/2, H*.66, H*.055);
+  if (G.newBest) text("새 최고 기록!", W/2, H*.73, H*.045, "#ffcf4a");
+  text("한 판 더 하려면 머리 위 동그라미 ⭕", W/2, H*.91, H*.045, "#d9d3f2");
+  if (now() - G.at > 3) for (const p of active()) { const b = present(p) && body(p); if (b && held(p, "o", isO(b), 1)) return startGame(); }
+}
+
+/* ---------- 반복 ---------- */
+let lastVT = -1, lastInfer = 0, lastFrame = 0;
+function fit() {
+  const dpr = Math.min(devicePixelRatio || 1, 1.5), cw = Math.round(innerWidth*dpr), ch = Math.round(innerHeight*dpr);
+  const vw = cam.videoWidth || 4, vh = cam.videoHeight || 3, k = Math.min(cw/vw, ch/vh);
+  if (stage.width !== cw || stage.height !== ch || !scene) { stage.width = W = cw; stage.height = H = ch; makeScene(); }
+  view = { ox:(cw - vw*k)/2, oy:(ch - vh*k)/2, dw:vw*k, dh:vh*k };
+}
+function loop(ms) {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  fit();
+  const t = ms/1000, dt = Math.min(.1, t - lastFrame || 0); lastFrame = t;
+  if (landmarker && !busy && cam.readyState >= 2 && cam.currentTime !== lastVT && ms - lastInfer >= 1000/CAP - 3) {
+    lastVT = cam.currentTime; lastInfer = ms;
+    try { assign(landmarker.detectForVideo(cam, performance.now()).landmarks); } catch (e) { say("인식 오류: " + e.message); }
+  }
+  players.forEach(p => smooth(p, dt));
+  g.drawImage(scene, 0, 0);
+  if (G.step === "play") { if (!G.paused) drawFog(now()); }
+  // 아바타
+  for (const p of active()) {
+    if (now() - p.seenAt > 3) continue;
+    const b = body(p); if (!b || G.step === "result") continue;
+    const a = avatarJoints(p, b);
+    g.save(); g.globalAlpha = present(p) ? (G.step === "avatar" || G.step === "level" ? .55 : 1) : .35;
+    g.translate(a.ox, a.floor); g.scale(a.s, a.s); drawAvatar(AVATARS[p.avatar], a.J, t); g.restore();
+    if (G.step === "play") for (const h of handsOf(p, b)) if (h) { g.beginPath(); g.arc(h.x, h.y, p.arm*.1, 0, 7); g.fillStyle = "rgba(255,255,255,.25)"; g.fill(); g.lineWidth = H*.006; g.strokeStyle = PC[p.i]; g.stroke(); }
+  }
+  if (G.step === "count") stepCount(now());
+  else if (G.step === "calib") stepCalib(now());
+  else if (G.step === "avatar" || G.step === "level") stepChoose(G.step);
+  else if (G.step === "ready") {
+    hud();
+    text("손으로 김을 닦아 주세요!", W/2, H*.3, H*.07, "#ffcf4a");
+    text(String(Math.max(1, Math.ceil(3 - (now() - G.at)))), W/2, H*.48, H*.2);
+    if (now() - G.at >= 3) go("play");
+  }
+  else if (G.step === "play") { playFrame(now(), dt); if (G.step === "play") { drawFx(now()); hud(); } }
+  else if (G.step === "rest") {
+    text("숨 고르기", W/2, H*.3, H*.1, "#ffcf4a");
+    text(`${Math.max(1, Math.ceil(REST_SEC - (now() - G.at)))}초 뒤 ${G.round+1}라운드`, W/2, H*.43, H*.055);
+    if (now() - G.at >= REST_SEC) { G.round++; startRound(); }
+  }
+  else if (G.step === "result") stepResult();
+  if (pip && cam.readyState >= 2) {
+    const pw = W*.16, ph = pw * cam.videoHeight / cam.videoWidth;
+    g.save(); g.translate(pw + H*.03, H - ph - H*.03); g.scale(-1,1); g.drawImage(cam, 0, 0, pw, ph); g.restore();
+  }
+}
+
+/* ---------- 카메라·엔진 ---------- */
+let msgTimer = 0;
+function say(s) { const m = $("#msg"); m.textContent = s; m.style.display = "block"; clearTimeout(msgTimer); msgTimer = setTimeout(() => (m.style.display = "none"), 6000); }
+addEventListener("error", e => say("오류: " + (e.message || e.error)));
+addEventListener("unhandledrejection", e => say("오류: " + (e.reason?.message || e.reason)));
+async function openCamera(deviceId) {
+  stream?.getTracks().forEach(t => t.stop());
+  const video = { width:{ ideal:640 }, height:{ ideal:480 }, frameRate:{ ideal:30 } };
+  if (deviceId) video.deviceId = { exact:deviceId }; else video.facingMode = { ideal:"environment" };
+  stream = await navigator.mediaDevices.getUserMedia({ video, audio:false });
+  cam.srcObject = stream; await cam.play();
+}
+const portraitVideo = () => cam.videoHeight > cam.videoWidth && innerWidth > innerHeight;
+let turnTimer = 0;
+function onTurn() {                              // 화면은 가로인데 영상이 세로면 카메라를 다시 연다
+  clearTimeout(turnTimer);
+  turnTimer = setTimeout(async () => {
+    if (!running || busy || !portraitVideo()) return;
+    busy = true; try { await openCamera(stream.getVideoTracks()[0].getSettings().deviceId); } catch (e) { say("카메라를 다시 열지 못했습니다: " + e.message); } busy = false;
+  }, 800);
+}
+addEventListener("resize", onTurn);
+screen.orientation?.addEventListener("change", onTurn);
+const keepAwake = async () => { try { await navigator.wakeLock?.request("screen"); } catch {} };
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && running) keepAwake(); });
+
+$("#gear").onclick = () => { const p = $("#panel"); p.style.display = p.style.display === "flex" ? "none" : "flex"; };
+$("#pipBtn").onclick = () => { pip = !pip; };
+$("#redoBtn").onclick = () => { restart(); $("#panel").style.display = "none"; };
+$("#camBtn").onclick = async () => {
+  if (busy) return; busy = true;
+  try {
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const i = cams.findIndex(d => d.deviceId === stream.getVideoTracks()[0].getSettings().deviceId);
+    if (cams.length > 1) await openCamera(cams[(i+1) % cams.length].deviceId);
+    say(stream.getVideoTracks()[0].label || "카메라 1개");
+  } catch (e) { say("이 카메라는 열 수 없습니다: " + e.message); try { await openCamera(); } catch {} }
+  busy = false;
+};
+if (/KAKAOTALK|; wv\)|Instagram|NAVER\(inapp|Line\//i.test(navigator.userAgent) && /Android/i.test(navigator.userAgent)) {
+  $("#inapp").hidden = false;
+  $("#toChrome").href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+}
+$("#go").onclick = async () => {
+  const btn = $("#go"); btn.disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("https 주소로 Chrome에서 열어 주세요");
+    try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.("landscape"); } catch {}
+    await new Promise(r => setTimeout(r, 400));
+    if (innerHeight > innerWidth) { btn.disabled = false; say("폰을 가로로 눕힌 뒤 다시 시작을 눌러 주세요"); return; }
+    keepAwake();
+    btn.textContent = "카메라 여는 중…"; await openCamera();
+    btn.textContent = "인식 엔진 받는 중…";
+    const lib = await import(`${LIB}/vision_bundle.mjs`);
+    const fileset = await lib.FilesetResolver.forVisionTasks(`${LIB}/wasm`);
+    const opt = d => ({ baseOptions:{ modelAssetPath:MODEL, delegate:d }, runningMode:"VIDEO", numPoses:2,
+      minPoseDetectionConfidence:.5, minPosePresenceConfidence:.5, minTrackingConfidence:.5 });
+    try { landmarker = await lib.PoseLandmarker.createFromOptions(fileset, opt("GPU")); }
+    catch { landmarker = await lib.PoseLandmarker.createFromOptions(fileset, opt("CPU")); }
+    $("#intro").style.display = "none"; $("#gear").style.display = "block";
+    running = true; go("count"); requestAnimationFrame(loop); onTurn();
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "다시 시도";
+    say(`시작하지 못했습니다. ${e.name === "NotAllowedError" ? "카메라 권한을 허용해 주세요." : e.message || e}`);
+  }
+};
+</script>
+</body>
+</html>
