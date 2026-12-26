@@ -3,28 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#1b1640">
+<meta name="theme-color" content="#fdf1f6">
 <title>살롱 스포츠 · 비밀 창문 닦기</title>
 <style>
-  :root { --ink:#fff6e8; --night:#1b1640; --pick:#ffcf4a; }
+  :root { --ink:#3b2c66; --soft:#6b5b95; --bg:#fdf1f6; --pick:#ff5d93; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; height:100%; background:var(--night); color:var(--ink); overflow:hidden;
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
     font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif; }
   #stage { position:fixed; inset:0; width:100%; height:100%; display:block; }
   #cam { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
-  button { font:inherit; color:var(--ink); background:rgba(0,0,0,.6); border:2px solid rgba(255,255,255,.25); border-radius:12px; padding:10px 14px; }
+  button { font:inherit; color:var(--ink); background:#fff; border:2px solid #e6d9f5; border-radius:14px; padding:10px 14px; box-shadow:0 3px 0 #e6d9f5; transition:transform .16s cubic-bezier(.23,1,.32,1); }
+  button:active { transform:scale(.97); }
   #gear { position:fixed; right:calc(10px + env(safe-area-inset-right)); bottom:10px; width:46px; height:46px; padding:0; border-radius:50%; display:none; }
   #panel { position:fixed; right:10px; bottom:66px; display:none; flex-direction:column; gap:8px; }
-  #intro { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:18px; background:var(--night); overflow:auto; }
-  #intro .card { width:min(560px,100%); }
-  #intro h1 { margin:0 0 6px; font-size:24px; }
-  #intro p, #intro li { font-size:14px; line-height:1.65; color:#d9d3f2; }
-  #intro ol { padding-left:20px; }
-  #go { width:100%; padding:14px; font-size:18px; font-weight:700; background:var(--pick); color:#3a2500; border:0; }
-  #inapp { border:2px solid var(--pick); border-radius:12px; padding:10px 12px; margin-bottom:12px; }
-  #inapp a { display:block; text-align:center; padding:11px; border-radius:10px; background:var(--pick); color:#3a2500; font-weight:700; text-decoration:none; }
+  #intro { position:fixed; inset:0; display:flex; padding:14px; overflow:auto;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%237a5cc4' fill-opacity='.09'%3E%3Cpath d='M30 14l4.7 9.8 10.8 1.4-7.9 7.5 2 10.7-9.6-5.3-9.6 5.3 2-10.7-7.9-7.5 10.8-1.4z'/%3E%3Cpath d='M76 92c0-16 14-22 30-20 0 16-12 24-30 20z'/%3E%3C/svg%3E"), linear-gradient(#e3f3ff, #fdf1f6 60%, #ffeeda); }
+  #intro .card { width:min(560px,100%); margin:auto; background:rgba(255,255,255,.93); border-radius:24px; padding:18px 22px; box-shadow:0 10px 0 rgba(122,92,196,.14); animation:rise .45s cubic-bezier(.23,1,.32,1) both; }
+  @keyframes rise { from { opacity:0; transform:translateY(16px) scale(.97); } }
+  #faces { display:flex; justify-content:center; gap:4px; }
+  #faces img { width:14%; aspect-ratio:1; object-fit:contain; animation:pop .5s cubic-bezier(.34,1.56,.64,1) both; }
+  @keyframes pop { from { opacity:0; transform:scale(.6); } }
+  #intro h1 { margin:4px 0; font-size:24px; text-align:center; }
+  #intro p, #intro li { font-size:14px; line-height:1.6; color:var(--soft); }
+  #intro p { text-align:center; margin:4px 0; }
+  #intro ol { padding-left:20px; margin:8px 0 12px; }
+  #go { width:100%; padding:13px; font-size:18px; font-weight:800; background:var(--pick); color:#fff; border:0; box-shadow:0 4px 0 #cf3c6d; }
+  #inapp { border:2px solid #ffb020; border-radius:12px; padding:10px 12px; margin-bottom:12px; }
+  #inapp a { display:block; text-align:center; padding:11px; border-radius:10px; background:#ffcf4a; color:#3a2500; font-weight:700; text-decoration:none; }
   #msg { position:fixed; left:50%; bottom:5%; transform:translateX(-50%); max-width:90vw; display:none;
-    background:rgba(0,0,0,.85); border-radius:12px; padding:10px 14px; font-size:14px; text-align:center; }
+    background:#3b2c66; color:#fff; border-radius:12px; padding:10px 14px; font-size:14px; text-align:center; }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
@@ -37,6 +45,7 @@
   <button id="redoBtn">처음부터</button>
 </div>
 <div id="intro"><div class="card">
+  <div id="faces"><img src="avatar_art/star_head.png" alt="" style="animation-delay:.05s"><img src="avatar_art/leaf_head.png" alt="" style="animation-delay:.1s"><img src="avatar_art/mochi_head.png" alt="" style="animation-delay:.15s"><img src="avatar_art/chick_head.png" alt="" style="animation-delay:.2s"><img src="avatar_art/tiger_head.png" alt="" style="animation-delay:.25s"><img src="avatar_art/snow_head.png" alt="" style="animation-delay:.3s"></div>
   <h1>비밀 창문 닦기</h1>
   <p>몸으로 하는 거실 게임입니다. 영상은 폰 안에서만 처리되고 저장·전송되지 않습니다.</p>
   <ol>
@@ -54,7 +63,12 @@ const $ = s => document.querySelector(s);
 const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const cam = $("#cam"), stage = $("#stage"), g = stage.getContext("2d");
-const PC = ["#4dd0e1", "#ffb74d"];          // 1번·2번 색
+const PC = ["#0f97b0", "#e8720c"];          // 1번·2번 색
+const INK = "#3b2c66", SOFT = "#6b5b95", HI = "#e0447f";
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const outQuint = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 4);
+const outBack = k => { k = Math.max(0, Math.min(1, k)) - 1; return 1 + k*k*(2.6*k + 1.6); };
+const SPIN = 1;                             // 한 바퀴 도는 시간(초)
 const CAP = 20;                             // 발열 예산: 초당 인식 횟수
 const ROUNDS = 3, ROUND_SEC = 60, REST_SEC = 10, DWELL = 1.5;
 const LEVELS = [
@@ -73,11 +87,21 @@ const AVATARS = [
   { id:"snow",  name:"설기",   hw:104, bw:74, ink:"#6c7694", arm:"#f5f8ff", sleeve:"#cfe5f7", leg:"#f5f8ff", shoe:"#f5f8ff", paw:"#ffffff", stripe:"#8a93ad", spark:"#8fd3ff" },
 ];
 const ART = {};
-for (const a of AVATARS) { ART[a.id] = {}; for (const k of ["head","body"]) { const m = new Image(); m.src = `avatar_art/${a.id}_${k}.png`; ART[a.id][k] = m; } }
+for (const a of AVATARS) { ART[a.id] = {}; for (const k of ["head","body","headBack","bodyBack","arm","leg"]) { const m = new Image(); m.src = `avatar_art/${a.id}_${k}.png`; ART[a.id][k] = m; } }
 const ready = m => m && m.complete && m.naturalWidth > 0;
 
 /* J: 바닥 가운데를 (0,0)으로 한 아바타 단위 좌표 (몸통 길이 52) */
-function drawAvatar(a, J, t) {
+/* 곧게 편 팔·다리 그림을 반으로 나눠 두 마디에 붙인다. 폭은 그림 비율대로 */
+function limb(img, A, B, C, flip) {
+  const h = img.naturalHeight/2, total = Math.hypot(B.x-A.x, B.y-A.y) + Math.hypot(C.x-B.x, C.y-B.y);
+  const w = Math.max(14, Math.min(34, total * img.naturalWidth / img.naturalHeight));
+  [[A,B,0],[B,C,h]].forEach(([p,q,sy]) => {
+    const len = Math.hypot(q.x-p.x, q.y-p.y);
+    g.save(); g.translate(p.x, p.y); g.rotate(Math.atan2(q.y-p.y, q.x-p.x) - Math.PI/2); if (flip) g.scale(-1,1);
+    g.drawImage(img, 0, sy, img.naturalWidth, h, -w/2, -2, w, len+4); g.restore();
+  });
+}
+function drawAvatar(a, J, t, back) {
   const path = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach((q,i) => i ? g.lineTo(q.x,q.y) : g.moveTo(q.x,q.y)); g.stroke(); };
   const tube = (pts, w, c) => { path(pts, w+4, a.ink); path(pts, w, c); };
   const oval = (x, y, rx, ry, c, line=2) => { g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.fillStyle = c; g.fill(); if (line) { g.strokeStyle = a.ink; g.lineWidth = line; g.stroke(); } };
@@ -88,17 +112,22 @@ function drawAvatar(a, J, t) {
     const s = Math.sin(t*3)*14, tail = () => { g.beginPath(); g.moveTo(J.hip.x+12, J.hip.y-4); g.bezierCurveTo(J.hip.x+68, J.hip.y+14, J.hip.x+76, J.hip.y-34, J.hip.x+56+s, J.hip.y-52); g.stroke(); };
     g.strokeStyle = a.ink; g.lineWidth = 15; tail(); g.strokeStyle = a.arm; g.lineWidth = 11; tail();
   }
-  for (const k of ["l","r"]) { const f = J[k+"a"]; tube([J[k+"h"], J[k+"k"], f], 14, a.leg); oval(f.x + (k==="l"?-4:4), f.y-2, 13, 8, a.shoe); }
-  const body = ART[a.id].body;
+  for (const k of ["l","r"]) {
+    const f = J[k+"a"];
+    if (ready(ART[a.id].leg)) limb(ART[a.id].leg, J[k+"h"], J[k+"k"], { x:f.x, y:f.y+5 }, k==="r");
+    else { tube([J[k+"h"], J[k+"k"], f], 14, a.leg); oval(f.x + (k==="l"?-4:4), f.y-2, 13, 8, a.shoe); }
+  }
+  const body = back && ready(ART[a.id].bodyBack) ? ART[a.id].bodyBack : ART[a.id].body;
   if (ready(body)) { const h = a.bw * body.naturalHeight / body.naturalWidth; g.save(); g.translate(J.neck.x, J.neck.y-3); g.rotate(lean); g.drawImage(body, -a.bw/2, 0, a.bw, h); g.restore(); }
   else tube([J.neck, J.hip], 30, a.sleeve);
-  const head = ART[a.id].head;
+  const head = back && ready(ART[a.id].headBack) ? ART[a.id].headBack : ART[a.id].head;
   g.save(); g.translate(J.neck.x, J.neck.y+8); g.rotate(lean*.6);
   if (ready(head)) { const h = a.hw * head.naturalHeight / head.naturalWidth; g.drawImage(head, -a.hw/2, -h, a.hw, h); }
   else oval(0, -38, 36, 36, a.arm);
   g.restore();
   for (const k of ["l","r"]) {
     const S = J[k+"s"], E = J[k+"e"], W = J[k+"w"];
+    if (ready(ART[a.id].arm)) { limb(ART[a.id].arm, S, E, { x:W.x+(W.x-E.x)*.25, y:W.y+(W.y-E.y)*.25 }, k==="r"); continue; }
     tube([S, E, W], 11, a.arm);
     const C = { x:S.x+(E.x-S.x)*.34, y:S.y+(E.y-S.y)*.34 }; path([S, C], 15, a.ink); path([S, C], 12, a.sleeve);
     oval(W.x, W.y, 9, 9, a.paw || a.arm);
@@ -109,7 +138,7 @@ function drawAvatar(a, J, t) {
 let landmarker = null, stream = null, running = false, busy = false, pip = false;
 let W = 1, H = 1, view = { ox:0, oy:0, dw:1, dh:1 };
 const newPlayer = i => ({ i, raw:null, pt:{}, seenAt:-9, hold:{}, avatar:i ? 3 : 0, level:null, picked:false,
-  arm:0, torso:0, baseX:0, baseY:0, upper:false, calib:0, stepAt:0, score:0, wiped:0, high:0, hands:[], full:0 });
+  spinAt:-9, arm:0, torso:0, baseX:0, baseY:0, upper:false, calib:0, stepAt:0, score:0, wiped:0, high:0, hands:[], full:0 });
 let players = [newPlayer(0), newPlayer(1)];
 const G = { step:"count", at:0, n:2, count:0, countSince:0, round:1, left:ROUND_SEC, lv:1, team:0, cleared:0, patches:[], fx:[], spawn:[0,0], paused:false, stuck:0, best:0, last:[null,null] };
 const active = () => players.slice(0, G.n);
@@ -199,37 +228,57 @@ function held(p, key, cond, sec) {
   return h.k >= 1;
 }
 
-/* ---------- 창밖 풍경 (한 번만 그림) ---------- */
-let scene = null;
+/* ---------- 배경: 캐릭터 소품 벽지 (한 번만 그려 두고 천천히 흘림) ---------- */
+let scene = null, paper = null, TILE = 300;
+function sticker(c, kind, x, y, r, rot, color) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = c.strokeStyle = color; c.lineWidth = r*.18; c.lineCap = c.lineJoin = "round";
+  const dot = (px, py, pr) => { c.beginPath(); c.arc(px*r, py*r, pr*r, 0, 7); c.fill(); };
+  const poly = pts => { c.beginPath(); pts.forEach(([px,py], i) => i ? c.lineTo(px*r, py*r) : c.moveTo(px*r, py*r)); c.closePath(); c.fill(); };
+  if (kind === "star") poly(Array.from({length:10}, (_,i) => { const d = i%2 ? .46 : 1, q = i*Math.PI/5 - Math.PI/2; return [Math.cos(q)*d, Math.sin(q)*d]; }));
+  if (kind === "leaf") { for (const d of [-1,1]) { c.beginPath(); c.ellipse(d*r*.45, -r*.25, r*.55, r*.3, -d*.6, 0, 7); c.fill(); } c.beginPath(); c.moveTo(0, 0); c.lineTo(0, r*.8); c.stroke(); }
+  if (kind === "flower") { for (let i = 0; i < 5; i++) dot(Math.cos(i*1.257)*.55, Math.sin(i*1.257)*.55, .42); c.fillStyle = "#fff"; dot(0, 0, .3); }
+  if (kind === "cloud") { dot(-.55, .15, .45); dot(.05, -.15, .62); dot(.6, .18, .42); c.fillRect(-r*.55, r*.15, r*1.15, r*.45); }
+  if (kind === "bell") { c.beginPath(); c.moveTo(-r*.8, r*.45); c.quadraticCurveTo(-r*.6, -r*.9, 0, -r*.9); c.quadraticCurveTo(r*.6, -r*.9, r*.8, r*.45); c.closePath(); c.fill(); dot(0, .7, .22); }
+  if (kind === "crown") poly([[-.9,.55],[-.9,-.55],[-.45,0],[0,-.75],[.45,0],[.9,-.55],[.9,.55]]);
+  if (kind === "knot") { poly([[0,-.9],[.55,-.35],[0,.2],[-.55,-.35]]); c.beginPath(); for (const d of [-.25,0,.25]) { c.moveTo(0, r*.2); c.lineTo(d*r, r); } c.stroke(); }
+  if (kind === "snow") for (let i = 0; i < 6; i++) { c.rotate(Math.PI/3); c.beginPath(); c.moveTo(0,0); c.lineTo(0,-r); c.moveTo(-r*.28,-r*.85); c.lineTo(0,-r*.55); c.lineTo(r*.28,-r*.85); c.stroke(); }
+  if (kind === "paw") { c.beginPath(); c.ellipse(0, r*.3, r*.55, r*.45, 0, 0, 7); c.fill(); for (const [px,py] of [[-.65,-.25],[-.23,-.65],[.23,-.65],[.65,-.25]]) dot(px, py, .21); }
+  c.restore();
+}
 function makeScene() {
   scene = document.createElement("canvas"); scene.width = W; scene.height = H;
   const c = scene.getContext("2d");
-  const sky = c.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#1b1640"); sky.addColorStop(.65,"#4a3b8f"); sky.addColorStop(1,"#c9668d");
+  const sky = c.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#dcefff"); sky.addColorStop(.55,"#fdf0f7"); sky.addColorStop(1,"#ffeed6");
   c.fillStyle = sky; c.fillRect(0,0,W,H);
-  let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
-  c.fillStyle = "#fff"; for (let i = 0; i < 70; i++) { c.globalAlpha = .25 + rnd()*.6; c.beginPath(); c.arc(rnd()*W, rnd()*H*.55, 1 + rnd()*H*.003, 0, 7); c.fill(); }
-  c.globalAlpha = 1;
-  c.fillStyle = "#ffe9ad"; c.beginPath(); c.arc(W*.8, H*.2, H*.09, 0, 7); c.fill();
-  const roof = (x, y, w, col) => {             // 기와지붕 집
-    c.fillStyle = col; c.fillRect(x + w*.14, y, w*.72, H-y);
-    c.beginPath(); c.moveTo(x, y+H*.015); c.quadraticCurveTo(x+w*.2, y, x+w*.3, y-H*.07); c.lineTo(x+w*.7, y-H*.07);
-    c.quadraticCurveTo(x+w*.8, y, x+w, y+H*.015); c.closePath(); c.fill();
-    c.fillStyle = "#ffcf6e"; for (const dx of [.3,.58]) c.fillRect(x+w*dx, y+H*.05, w*.12, H*.045);
-  };
-  for (let i = -1; i < 6; i++) roof(i*W*.2 + rnd()*W*.04, H*(.66 + rnd()*.08), W*.2, i%2 ? "#241c4d" : "#2f255e");
-  c.fillStyle = "#171233"; c.fillRect(0, H*.9, W, H*.1);
-  c.strokeStyle = "#8a5a44"; c.lineWidth = H*.025; c.strokeRect(H*.012, H*.012, W-H*.024, H-H*.024);   // 창틀
+  TILE = Math.round(H*.55);
+  paper = document.createElement("canvas"); paper.width = W + TILE*2; paper.height = H + TILE*2;
+  const tile = document.createElement("canvas"); tile.width = tile.height = TILE;
+  const q = tile.getContext("2d"), r = TILE*.075;
+  [["star",.12,.14,"#f2a900"],["leaf",.47,.1,"#4f9d45"],["cloud",.8,.2,"#4a90d9"],["crown",.28,.38,"#e59400"],["paw",.63,.42,"#8a6fc4"],
+   ["snow",.93,.52,"#3d9fd6"],["flower",.1,.63,"#e0567f"],["knot",.45,.68,"#d9472f"],["bell",.75,.76,"#d99a00"],["star",.25,.9,"#d95fa8"],["paw",.58,.93,"#d9772f"]]
+    .forEach(([k,x,y,col], i) => sticker(q, k, x*TILE, y*TILE, r, (i%3 - 1)*.3, col));
+  const pc = paper.getContext("2d");
+  for (let x = 0; x < paper.width; x += TILE) for (let y = 0; y < paper.height; y += TILE) pc.drawImage(tile, x, y);
+  // 바닥: 둥근 마루
+  c.fillStyle = "#f4cfa0"; c.beginPath(); c.ellipse(W/2, H*1.22, W*.85, H*.33, 0, 0, 7); c.fill();
+  c.strokeStyle = "#fff"; c.lineWidth = H*.012; c.stroke();
+}
+function drawScene(t) {
+  g.drawImage(scene, 0, 0);
+  const off = STILL ? 0 : (t*H*.012) % TILE;
+  g.globalAlpha = .17; g.drawImage(paper, off - TILE, off - TILE); g.globalAlpha = 1;
 }
 
 /* ---------- 그리기 도구 ---------- */
-function text(str, x, y, size, color = "#fff6e8", align = "center") {
+function text(str, x, y, size, color = INK, align = "center") {
   g.font = `800 ${size}px system-ui,"Malgun Gothic",sans-serif`; g.textAlign = align; g.textBaseline = "middle";
-  g.lineJoin = "round"; g.lineWidth = size*.18; g.strokeStyle = "rgba(20,12,50,.85)"; g.strokeText(str, x, y); g.fillStyle = color; g.fillText(str, x, y);
+  g.lineJoin = "round"; g.lineWidth = size*.22; g.strokeStyle = "rgba(255,255,255,.94)"; g.strokeText(str, x, y); g.fillStyle = color; g.fillText(str, x, y);
 }
 function ring(x, y, r, k, color) { g.strokeStyle = color; g.lineWidth = r*.18; g.lineCap = "round"; g.beginPath(); g.arc(x, y, r, -Math.PI/2, -Math.PI/2 + Math.PI*2*k); g.stroke(); }
 function box(x, y, w, h, on, color) {
-  g.beginPath(); g.roundRect(x, y, w, h, H*.03); g.fillStyle = on ? "rgba(255,207,74,.28)" : "rgba(20,12,50,.72)"; g.fill();
-  g.lineWidth = H*.008; g.strokeStyle = on ? color : "rgba(255,255,255,.28)"; g.stroke();
+  g.beginPath(); g.roundRect(x, y + H*.012, w, h, H*.04); g.fillStyle = "rgba(122,92,196,.16)"; g.fill();   // 납작한 그림자
+  g.beginPath(); g.roundRect(x, y, w, h, H*.04); g.fillStyle = on ? "#fff3c4" : "rgba(255,255,255,.9)"; g.fill();
+  g.lineWidth = H*.007; g.strokeStyle = on ? color : "rgba(122,92,196,.2)"; g.stroke();
 }
 const laneX = p => G.n === 1 ? W/2 : W*(p.i ? .75 : .25);
 const who = p => `${p.i+1}번`;
@@ -254,10 +303,10 @@ function pick(p, cards, onPick) {
 function stepCount(t) {
   const n = G.count, steady = n > 0 && t - G.countSince > 1.5;
   box(W*.2, H*.05, W*.6, H*.36, false, "#fff");           // 글씨가 아바타 얼굴에 묻히지 않게
-  text("비밀 창문 닦기", W/2, H*.13, H*.09, "#ffcf4a");
+  text("비밀 창문 닦기", W/2, H*.13, H*.09, HI);
   if (!steady) { text("뒤로 물러나 서 주세요", W/2, H*.27, H*.055); return; }
   text(n === 1 ? "1명이 보여요. 혼자 할까요?" : "2명이 보여요. 같이 할까요?", W/2, H*.27, H*.06);
-  text("두 팔로 머리 위에 동그라미 ⭕", W/2, H*.36, H*.042, "#d9d3f2");
+  text("두 팔로 머리 위에 동그라미 ⭕", W/2, H*.36, H*.042, SOFT);
   for (const p of players) {
     const b = present(p) && body(p); if (!b) continue;
     if (held(p, "o", isO(b), 1)) return confirmCount(n);
@@ -270,12 +319,12 @@ function confirmCount(n) {
 }
 const CALIB = ["똑바로 서 주세요", "두 팔을 옆으로 쭉!", "만세!"];
 function stepCalib(t) {
-  text("닌자 입단 검사", W/2, H*.1, H*.07, "#ffcf4a");
+  text("닌자 입단 검사", W/2, H*.1, H*.07, HI);
   for (const p of active()) {
     const x = laneX(p), b = present(p) && body(p);
     if (p.calib >= 3) { text("OK!", x, H*.24, H*.12, PC[p.i]); continue; }
     text(`${who(p)} · ${CALIB[p.calib]}`, x, H*.22, H*.05, PC[p.i]);
-    if (!b) { text("찾는 중…", x, H*.3, H*.036, "#d9d3f2"); p.stepAt = t; continue; }
+    if (!b) { text("찾는 중…", x, H*.3, H*.036, SOFT); p.stepAt = t; continue; }
     const l = b.P[15], r = b.P[16], wait = t - p.stepAt;
     let ok = false;
     if (p.calib === 0) ok = wait > .8 && b.P[23]?.ok !== false && !isO(b);
@@ -295,7 +344,7 @@ function stepCalib(t) {
 }
 function stepChoose(kind) {
   const list = kind === "avatar" ? AVATARS : LEVELS;
-  text(kind === "avatar" ? "누구로 놀까요? 손을 올려 골라요" : "어떤 닌자가 될까요?", W/2, H*.1, H*.06, "#ffcf4a");
+  text(kind === "avatar" ? "누구로 놀까요? 손을 올려 골라요" : "어떤 닌자가 될까요?", W/2, H*.1, H*.06, HI);
   for (const p of active()) {
     const half = G.n === 1 ? W*.6 : W*.46, x0 = laneX(p) - half/2, gap = H*.02;
     const cols = 3, cw = (half - gap*(cols-1))/cols;
@@ -304,6 +353,9 @@ function stepChoose(kind) {
       : { x:x0 + i*(cw+gap), y:H*.32, w:cw, h:H*.34 });
     cards.forEach((r, i) => {
       const chosen = kind === "avatar" ? p.picked && p.avatar === i : p.level === i;
+      const pop = STILL ? 1 : outBack((now() - G.at - i*.05)/.42);
+      g.save(); g.globalAlpha *= outQuint((now() - G.at - i*.05)/.3);
+      g.translate(r.x + r.w/2, r.y + r.h/2); g.scale(.85 + .15*pop, .85 + .15*pop); g.translate(-r.x - r.w/2, -r.y - r.h/2);
       box(r.x, r.y, r.w, r.h, chosen, PC[p.i]);
       const fs = Math.min(H*.038, r.w*.17);
       if (kind === "avatar") {
@@ -313,12 +365,13 @@ function stepChoose(kind) {
       } else {
         text(["🌱","🥋","🌙"][i], r.x + r.w/2, r.y + r.h*.3, r.w*.34);
         text(list[i].name, r.x + r.w/2, r.y + r.h*.66, fs);
-        text(list[i].sub, r.x + r.w/2, r.y + r.h*.83, fs*.7, "#d9d3f2");
+        text(list[i].sub, r.x + r.w/2, r.y + r.h*.83, fs*.75, SOFT);
       }
+      g.restore();
     });
     const done = kind === "avatar" ? p.picked : p.level !== null;
     text(done ? `${who(p)} 골랐어요!` : who(p), laneX(p), H*.9, H*.045, PC[p.i]);
-    if (!done) pick(p, cards, i => { if (kind === "avatar") { p.avatar = i; p.picked = true; } else p.level = i; p.stepAt = now(); });
+    if (!done) pick(p, cards, i => { if (kind === "avatar") { p.avatar = i; p.picked = true; p.spinAt = now(); } else p.level = i; p.stepAt = now(); });
   }
   const all = active().every(p => kind === "avatar" ? p.picked : p.level !== null);
   if (all && now() - Math.max(...active().map(p => p.stepAt)) > 1) kind === "avatar" ? go("level") : startGame();
@@ -352,7 +405,7 @@ function playFrame(t, dt) {
   for (const p of here) { const b = body(p); if (b && held(p, "x", isX(b), 2)) G.paused = true; }
   if (active().every(p => t - p.seenAt > 5)) G.paused = true;
   if (G.paused) {
-    text("잠깐 멈춤", W/2, H*.3, H*.11, "#ffcf4a"); text("두 팔로 머리 위 동그라미를 만들면 다시 시작해요", W/2, H*.43, H*.045);
+    text("잠깐 멈춤", W/2, H*.3, H*.11, HI); text("두 팔로 머리 위 동그라미를 만들면 다시 시작해요", W/2, H*.43, H*.045);
     for (const p of here) { const b = body(p); if (b && held(p, "o", isO(b), 1)) { G.paused = false; p.hold = {}; } }
     return;
   }
@@ -382,8 +435,8 @@ function playFrame(t, dt) {
     const p = players[G.n === 1 ? 0 : q.by[1] > q.by[0] ? 1 : 0];
     p.score += 100; p.wiped++; if (q.high) p.high++; G.cleared++; G.stuck = 0;
     G.fx.push({ x:q.x, y:q.y, r:q.r, t, label:"+100", color:PC[p.i] });
-    if (p.wiped % 5 === 0) { p.score += 100; G.fx.push({ x:q.x, y:q.y - q.r, r:q.r, t, label:"5개 보너스 +100", color:"#ffcf4a" }); }
-    if (G.cleared % (G.n*5) === 0) { G.lv++; G.fx.push({ x:W/2, y:H*.3, r:H*.1, t, label:`Lv ${G.lv}`, color:"#ffcf4a" }); }
+    if (p.wiped % 5 === 0) { p.score += 100; p.spinAt = t; G.fx.push({ x:q.x, y:q.y - q.r, r:q.r, t, label:"5개 보너스 +100", color:HI }); }
+    if (G.cleared % (G.n*5) === 0) { G.lv++; G.fx.push({ x:W/2, y:H*.3, r:H*.1, t, label:`Lv ${G.lv}`, color:HI }); }
     return false;
   });
   if (G.left <= 0) {
@@ -400,39 +453,41 @@ function drawFog(t) {
     const grow = Math.min(1, (t - q.born)/.5), a = (.3 + .65*Math.max(0, q.hp)) * grow;
     for (const c of q.blobs) {
       const x = q.x + c.dx, y = q.y + c.dy, gr = g.createRadialGradient(x, y, 0, x, y, c.r);
-      gr.addColorStop(0, `rgba(236,244,255,${a})`); gr.addColorStop(.65, `rgba(226,236,252,${a*.8})`); gr.addColorStop(1, "rgba(226,236,252,0)");
+      gr.addColorStop(0, `rgba(148,170,208,${a})`); gr.addColorStop(.65, `rgba(170,190,224,${a*.85})`); gr.addColorStop(1, "rgba(170,190,224,0)");
       g.fillStyle = gr; g.beginPath(); g.arc(x, y, c.r, 0, 7); g.fill();
     }
+    g.fillStyle = `rgba(255,255,255,${a})`;
+    for (const c of q.blobs) { g.beginPath(); g.ellipse(q.x + c.dx*1.4, q.y + c.dy*1.4, q.r*.05, q.r*.075, 0, 0, 7); g.fill(); }
     g.setLineDash([q.r*.2, q.r*.16]); g.lineWidth = H*.006; g.strokeStyle = PC[q.owner]; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.stroke(); g.setLineDash([]);
-    if (q.hp < 1) ring(q.x, q.y, q.r*.5, 1 - Math.max(0, q.hp), "#ffcf4a");
+    if (q.hp < 1) ring(q.x, q.y, q.r*.5, 1 - Math.max(0, q.hp), HI);
   }
 }
 function drawFx(t) {
   G.fx = G.fx.filter(f => t - f.t < 1);
   for (const f of G.fx) {
     const k = t - f.t; g.globalAlpha = 1 - k;
-    for (let i = 0; i < 6; i++) { const a = i*1.05, d = f.r*(.3 + k); g.fillStyle = "#fff"; g.beginPath(); g.arc(f.x + Math.cos(a)*d, f.y + Math.sin(a)*d, H*.008, 0, 7); g.fill(); }
-    text(f.label, f.x, f.y - k*H*.08, H*.055, f.color); g.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) { const a = i*1.05, d = f.r*(.3 + outQuint(k)); sticker(g, "star", f.x + Math.cos(a)*d, f.y + Math.sin(a)*d, H*.018*(1-k*.5), a + k*3, i%2 ? "#ffb400" : f.color); }
+    text(f.label, f.x, f.y - outQuint(k)*H*.09, H*.055*outBack(k*3), f.color); g.globalAlpha = 1;
   }
 }
 function hud() {
-  text(`${G.round} / ${ROUNDS} 라운드`, W/2, H*.055, H*.038, "#d9d3f2");
+  text(`${G.round} / ${ROUNDS} 라운드`, W/2, H*.055, H*.038, SOFT);
   text(`${Math.max(0, Math.ceil(G.left))}초 · Lv ${G.lv}`, W/2, H*.11, H*.052);
   for (const p of active()) text(`${who(p)}  ${p.score}점`, p.i ? W*.97 : W*.03, H*.08, H*.055, PC[p.i], p.i ? "right" : "left");
 }
 function stepResult() {
   box(W*.14, H*.1, W*.72, H*.74, false, "#fff");
-  text("창문이 반짝반짝!", W/2, H*.2, H*.08, "#ffcf4a");
+  text("창문이 반짝반짝!", W/2, H*.2, H*.08, HI);
   const titles = p => p.high >= Math.max(3, p.wiped*.35) ? "하늘까지 쭉쭉상" : p.wiped >= 30 ? "번개 손 닌자상" : "꼼꼼 닦기 닌자상";
   for (const p of active()) {
     const x = G.n === 1 ? W/2 : W*(p.i ? .66 : .34);
     text(`${who(p)} ${AVATARS[p.avatar].name}`, x, H*.34, H*.05, PC[p.i]);
     text(`${p.score}점`, x, H*.45, H*.1);
-    text(titles(p), x, H*.55, H*.045, "#ffcf4a");
+    text(titles(p), x, H*.55, H*.045, HI);
   }
   text(G.n > 1 ? `우리 합계 ${G.team}점` : `내 최고 기록 ${Math.max(G.best, G.team)}점`, W/2, H*.66, H*.055);
-  if (G.newBest) text("새 최고 기록!", W/2, H*.73, H*.045, "#ffcf4a");
-  text("한 판 더 하려면 머리 위 동그라미 ⭕", W/2, H*.91, H*.045, "#d9d3f2");
+  if (G.newBest) text("새 최고 기록!", W/2, H*.73, H*.045, HI);
+  text("한 판 더 하려면 머리 위 동그라미 ⭕", W/2, H*.91, H*.045, SOFT);
   if (now() - G.at > 3) for (const p of active()) { const b = present(p) && body(p); if (b && held(p, "o", isO(b), 1)) return startGame(); }
 }
 
@@ -454,7 +509,7 @@ function loop(ms) {
     try { assign(landmarker.detectForVideo(cam, performance.now()).landmarks); } catch (e) { say("인식 오류: " + e.message); }
   }
   players.forEach(p => smooth(p, dt));
-  g.drawImage(scene, 0, 0);
+  drawScene(t);
   if (G.step === "play") { if (!G.paused) drawFog(now()); }
   // 아바타
   for (const p of active()) {
@@ -462,25 +517,29 @@ function loop(ms) {
     const b = body(p); if (!b || G.step === "result") continue;
     const a = avatarJoints(p, b);
     g.save(); g.globalAlpha = present(p) ? (G.step === "avatar" || G.step === "level" ? .55 : 1) : .35;
-    g.translate(a.ox, a.floor); g.scale(a.s, a.s); drawAvatar(AVATARS[p.avatar], a.J, t); g.restore();
+    const turn = (now() - p.spinAt)/SPIN, face = turn >= 0 && turn < 1 && !STILL ? Math.cos(turn*Math.PI*2) : 1;
+    g.translate(a.ox, a.floor); g.scale(a.s*Math.max(.06, Math.abs(face)), a.s); drawAvatar(AVATARS[p.avatar], a.J, t, face < 0); g.restore();
     if (G.step === "play") for (const h of handsOf(p, b)) if (h) { g.beginPath(); g.arc(h.x, h.y, p.arm*.1, 0, 7); g.fillStyle = "rgba(255,255,255,.25)"; g.fill(); g.lineWidth = H*.006; g.strokeStyle = PC[p.i]; g.stroke(); }
   }
+  const enter = STILL || G.step === "play" ? 1 : outQuint((now() - G.at)/.45);
+  g.save(); g.globalAlpha = enter; g.translate(0, (1 - enter)*H*.035);
   if (G.step === "count") stepCount(now());
   else if (G.step === "calib") stepCalib(now());
   else if (G.step === "avatar" || G.step === "level") stepChoose(G.step);
   else if (G.step === "ready") {
     hud();
-    text("손으로 김을 닦아 주세요!", W/2, H*.3, H*.07, "#ffcf4a");
-    text(String(Math.max(1, Math.ceil(3 - (now() - G.at)))), W/2, H*.48, H*.2);
+    text("손으로 김을 닦아 주세요!", W/2, H*.3, H*.07, HI);
+    text(String(Math.max(1, Math.ceil(3 - (now() - G.at)))), W/2, H*.48, H*.2*(.7 + .3*outBack(((now() - G.at)%1)/.35)), HI);
     if (now() - G.at >= 3) go("play");
   }
   else if (G.step === "play") { playFrame(now(), dt); if (G.step === "play") { drawFx(now()); hud(); } }
   else if (G.step === "rest") {
-    text("숨 고르기", W/2, H*.3, H*.1, "#ffcf4a");
+    text("숨 고르기", W/2, H*.3, H*.1, HI);
     text(`${Math.max(1, Math.ceil(REST_SEC - (now() - G.at)))}초 뒤 ${G.round+1}라운드`, W/2, H*.43, H*.055);
     if (now() - G.at >= REST_SEC) { G.round++; startRound(); }
   }
   else if (G.step === "result") stepResult();
+  g.restore();
   if (pip && cam.readyState >= 2) {
     const pw = W*.16, ph = pw * cam.videoHeight / cam.videoWidth;
     g.save(); g.translate(pw + H*.03, H - ph - H*.03); g.scale(-1,1); g.drawImage(cam, 0, 0, pw, ph); g.restore();
