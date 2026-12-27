@@ -1329,10 +1329,14 @@ $("#go").onclick = async () => {
     try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.("landscape"); } catch {}
     await new Promise(r => setTimeout(r, 400));
     if (innerHeight > innerWidth) { btn.disabled = false; say("폰을 가로로 눕힌 뒤 다시 시작을 눌러 주세요"); return; }
-    await setupVoice($("#voiceChk").checked);       // 전체 화면을 먼저 요청한 뒤 마이크 허용을 한 번에
+    // 마이크 허용 창에 답이 없어도 시작은 막지 않는다 (나중에 허용하면 그때 음성이 켜짐)
+    if ($("#voiceChk").checked) btn.textContent = "마이크 확인 중… 허용 창이 뜨면 눌러 주세요";
+    await Promise.race([setupVoice($("#voiceChk").checked), new Promise(r => setTimeout(r, 6000))]);
     keepAwake();
+    btn.textContent = "카메라 여는 중…";
+    const slow = setTimeout(() => btn.textContent = "카메라 대기 중… 주소창 옆 허용을 눌러 주세요", 4000);
+    try { await openCamera(); } finally { clearTimeout(slow); }
     const played = showLoading();
-    btn.textContent = "카메라 여는 중…"; await openCamera();
     btn.textContent = "인식 엔진 받는 중…";
     const lib = await import(`${LIB}/vision_bundle.mjs`);
     const fileset = await lib.FilesetResolver.forVisionTasks(`${LIB}/wasm`);
